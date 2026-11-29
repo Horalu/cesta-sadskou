@@ -228,6 +228,7 @@ html,body{overflow-x:hidden}
   <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="2" y="2" width="26" height="26" rx="7" fill="#11303f" stroke="#3fd9c4" stroke-width="2"/><g fill="#ff3355"><circle cx="10" cy="10" r="2.2"/><circle cx="20" cy="10" r="2.2"/><circle cx="15" cy="15" r="2.2"/><circle cx="10" cy="20" r="2.2"/><circle cx="20" cy="20" r="2.2"/></g></svg>Cesta Sadskou</div>
   <div class="sp"></div>
   <button class="ib" id="bSave">💾<span class="hs"> Uložit kód</span></button>
+  <button class="ib" id="bBug" title="Nahlásit chybu">🐞</button>
   <button class="ib" id="bCards">🃏 0/8</button>
   <button class="ib" id="bRules" aria-label="Pravidla a odměny">?</button>
   <button class="ib" id="bBadges" aria-label="Odznaky">🏅</button>
@@ -259,7 +260,7 @@ const LESSON_PW={l1:598546171,l2:1683943514,l3:2926294564,l4:450342272}; /* otis
 const TEACHER=2621169430; /* otisk PINu učitele, odemkne jakoukoli hodinu */
 
 /* ===== stav: jen v otevřené kartě ===== */
-const FRESH=()=>({hexOk:{},conf:{},name:"",email:"",jUsed:0,helper:false,pts:0,done:{},side:{},ch:{l1:{},l2:{},l4:{}},grades:{},detail:{},unlocked:{},disp:"cislo",view:{t:"lesson",id:"l1"}});
+const FRESH=()=>({hexOk:{},conf:{},name:"",email:"",cls:"",jUsed:0,helper:false,pts:0,done:{},side:{},ch:{l1:{},l2:{},l4:{}},grades:{},detail:{},unlocked:{},disp:"cislo",view:{t:"lesson",id:"l1"}});
 let G=FRESH();
 function saveG(){try{sessionStorage.setItem("cesta4",JSON.stringify(G));}catch(e){}}
 function loadG(){try{const v=sessionStorage.getItem("cesta4");if(v)G=Object.assign(FRESH(),JSON.parse(v));}catch(e){}}
@@ -363,8 +364,8 @@ const LASKA_FULL=()=>ws(onStart([text("Love")]),onPin([setR("laska",0,4),{if:[0,
 const STOPS=[
  {id:"start",icon:"🏫",name:"Škola",sub:"start"},
  {id:"l1",icon:"🎲",name:"Hoď kostkou",sub:"Deskový klub",side:[{id:"v1",icon:"★",name:"Výzvy kostky",ch:"l1"},{id:"d1",icon:"📊",name:"Podezřelá kostka"}]},
- {id:"l2",icon:"💘",name:"Láskoměr",sub:"Pouť na náměstí",side:[{id:"v2",icon:"★",name:"Výzvy láskoměru",ch:"l2"}]},
- {id:"l3",icon:"🕵️",name:"Pravda, nebo fake?",sub:"Redakce zpravodaje",side:[{id:"h1",icon:"🔑",name:"Heslo pro klub"}]},
+ {id:"l2",icon:"💘",name:"Láskoměr",sub:"Pouť na náměstí",side:[{id:"v2",icon:"★",name:"Výzvy láskoměru",ch:"l2"},{id:"t1",icon:"🏓",name:"Turnajová tabulka"}]},
+ {id:"l3",icon:"🕵️",name:"Pravda, nebo fake?",sub:"Redakce zpravodaje",side:[{id:"h1",icon:"🔑",name:"Heslo pro klub"},{id:"k1",icon:"📜",name:"Chyby v kronice"}]},
  {id:"l4",icon:"🚆",name:"Vlak nečeká",sub:"Nádraží",side:[{id:"v4",icon:"★",name:"Výzvy cest",ch:"l4"}]},
  {id:"goal",icon:"🏆",name:"Pololetí",sub:"cíl",locked:true}
 ];
@@ -388,7 +389,7 @@ function openStop(id){
 }
 function render(){drawPath();const v=G.view;
   if(v.t==="lesson"){if(!G.unlocked[v.id]&&!G.done[v.id])return lockScreen(v.id);return ({l1:lesson1,l2:lesson2,l3:lesson3,l4:lesson4})[v.id]();}
-  ({v1:()=>chList("l1"),v2:()=>chList("l2"),v4:()=>chList("l4"),h1:sidePassword,d1:sideFair})[v.id]();
+  ({v1:()=>chList("l1"),v2:()=>chList("l2"),v4:()=>chList("l4"),h1:sidePassword,d1:sideFair,t1:sideTour,k1:sideChron})[v.id]();
 }
 const left=h=>{$("#left").innerHTML=h;};
 function lockScreen(id){
@@ -400,12 +401,16 @@ function lockScreen(id){
   $("#pwb").onclick=go;$("#pwi").onkeydown=e=>{if(e.key==="Enter")go();};$("#pwi").focus();
 }
 function gradeCard(id){const g=G.grades[id],d=G.detail[id]||"",cf=G.conf&&G.conf[id];return `<div class="gcard"><div><div class="gname">${esc(G.name)}</div><div class="gsub">${esc(NAMES[id])} · ${esc(d)}</div><div class="gsub" style="color:${cf?"var(--ok)":"var(--sun)"};font-weight:700">${cf?"✓ Zkontroloval pan učitel":"Čeká na kontrolu u pana učitele"}</div>${G.hexOk&&G.hexOk[id]?`<div class="gsub" style="color:var(--ok);font-weight:700">✓ Program ověřila hra</div>`:""}</div><div class="gnum">${g}</div></div><div class="row"><button class="btn ghost sm" data-confirm="${id}">Učitel: zkontrolovat</button></div>`;}
+const NEXT_PW={"l2": "QUtTQUw=", "l3": "QURWQVJQ", "l4": "S0FMVg=="};
+const isOpen=()=>!!(G.cls&&CFG5.OPEN.includes(G.cls[0]));
+function nextPwBox(id){if(!isOpen())return "";const nx=LS[LS.indexOf(id)+1];if(!nx||!NEXT_PW[nx]||G.unlocked[nx])return "";const w=[...atob(NEXT_PW[nx])].reverse().join("");
+  return `<div class="memo" style="border-color:var(--sun)"><div class="t"><b>🔑 Heslo další zastávky: <span style="font-family:'JetBrains Mono',monospace;letter-spacing:2px">${w}</span></b><span>Testovací cesta: pokračovat můžeš hned. Klikni na zastávku ${esc(NAMES[nx])} a heslo napiš.</span></div></div>`;}
 function finish(id,grade,detail,how){
-  G.done[id]=true;G.grades[id]=grade;G.detail[id]=detail;G.pts+=10;saveG();drawPath();
+  G.done[id]=true;G.grades[id]=grade;G.detail[id]=detail;G.pts+=10;saveG();drawPath();submit5(id);
   left(`<div class="kicker">Hotovo!</div>${gradeCard(id)}<p class="cp" style="margin-top:14px"><b>${how}</b></p>
-   <div class="memo"><div class="t"><b>Máš čas navíc?</b><span>Pod zastávkou se otevřely dobrovolné odbočky.</span></div></div>`);confetti();
+   ${nextPwBox(id)}<div class="memo"><div class="t"><b>Máš čas navíc?</b><span>Pod zastávkou se otevřely dobrovolné odbočky.</span></div></div>`);confetti();
 }
-function doneView(id,how){left(`<div class="kicker">${esc(NAMES[id])}</div><h1 class="title" style="font-size:clamp(34px,4.6vw,56px)">Splněno</h1>${gradeCard(id)}<p class="cp" style="margin-top:14px">${how}</p>`);}
+function doneView(id,how){left(`<div class="kicker">${esc(NAMES[id])}</div><h1 class="title" style="font-size:clamp(34px,4.6vw,56px)">Splněno</h1>${gradeCard(id)}<p class="cp" style="margin-top:14px">${how}</p>${nextPwBox(id)}`);}
 function reflect(after){left(`<h2 class="st">Jak ti to šlo?</h2><p class="cp">Na známku to vliv nemá.</p><div class="refl"><button data-r="1"><span>😀</span>Sám</button><button data-r="2"><span>🙂</span>S pomocí</button><button data-r="3"><span>😕</span>Těžké</button></div>`);$$("[data-r]").forEach(b=>b.onclick=()=>after(+b.dataset.r));}
 
 /* ===== obecný průvodce kroky (programovací hodiny) ===== */
@@ -640,7 +645,7 @@ function chCode(lid,c){let u=0;mountBoard(c.demo);
 function chGraph(c){const back=()=>chList("l4"),win=()=>chDone("l4",c);
   if(c.id===1){const E=weights("g",BASE_E),pr=graph({N:BASE_N,E,S:"S",D:"D",probe:1});graph({N:BASE_N,E,S:"S",D:"D",blocked:["S",pr.via[0]||"D"],back,win,head:`<div class="kicker">Výzva <span class="lv">★★</span></div><h1 class="title" style="font-size:clamp(34px,4.4vw,52px)">Uzavírka</h1><p class="cp">U školy se kope. Najdi objížďku.</p>`});}
   else{const N={...BASE_N,M:{x:480,y:150,n:"Most přes Labe"},X:{x:570,y:60,n:"Kersko"},B:{x:530,y:290,n:"Pískovna",ly:40}};graph({N,E:weights("k",[...BASE_E,["K","M"],["T","M"],["D","B"],["B","M"],["M","X"],["B","X"]]),S:"S",D:"X",vw:630,vh:350,back,win,head:`<div class="kicker">Výzva <span class="lv">★★★</span></div><h1 class="title" style="font-size:clamp(34px,4.4vw,52px)">Výlet do Kerska</h1><p class="cp">Kudy to bude nejrychlejší?</p>`});}}
-function chDone(lid,c){const _pc=cardsCount();setTimeout(()=>cardCheck(_pc),1100);const first=!G.ch[lid][c.id];G.ch[lid][c.id]=true;if(first)G.pts+=5;saveG();drawPath();
+function chDone(lid,c){const _pc=cardsCount();setTimeout(()=>cardCheck(_pc),1100);const first=!G.ch[lid][c.id];G.ch[lid][c.id]=true;if(first)G.pts+=5;saveG();drawPath();if(first)submitExtra("výzva "+c.t);
   left(`<div class="kicker">Výzva splněna</div><div class="big">${first?"+5 ★":"✓"}</div><p class="cp" style="margin-top:12px">${first?"+"+(c.lv>=3?2:1)+" k extra jedničce. ":""}Body: ${extraPts()} z ${EXTRA_NEED}.</p><p class="cp"><b>Ukaž výzvu panu učiteli.</b></p><div class="row"><button class="btn sm" id="more">Další výzvy</button></div>`);if(first)confetti();$("#more").onclick=()=>chList(lid);}
 
 /* ===== odbočky ===== */
@@ -649,7 +654,7 @@ function quiz(head,Q,rightFn,onEnd){let q=0,good=0;
     left(head+`<div class="dots">${Q.map((_,i)=>'<i class="'+(i<=q?"on":"")+'"></i>').join("")}</div><p class="cp"><b>${esc(x.t)}</b></p>`+x.o.map((o,i)=>`<button class="opt" data-o="${i}">${esc(o)}</button>`).join("")+'<div id="ex"></div>');
     $$("[data-o]").forEach(b=>b.onclick=()=>{$$("[data-o]").forEach(y=>y.disabled=true);const i=+b.dataset.o,ok=i===x.a;if(ok)good++;b.classList.add(ok?"ok":"bad");$(`[data-o="${x.a}"]`).classList.add("ok");rightFn(x,i);
       $("#ex").innerHTML=`<p class="cp" style="margin-top:12px">${esc(x.e)}</p><div class="row"><button class="btn go sm" id="nq">${q<Q.length-1?"Další":"Hotovo"}</button></div>`;$("#nq").onclick=()=>{if(q<Q.length-1){q++;draw();}else onEnd(good);};});};draw();}
-function sideEnd(id,good,txt){const _pc=cardsCount();setTimeout(()=>cardCheck(_pc),1100);const first=!G.side[id];G.side[id]=true;if(first)G.pts+=5;saveG();drawPath();left(`<div class="kicker">Odbočka splněna</div><div class="big">${first?"+5 ★":"✓"}</div><p class="cp" style="margin-top:12px">${good} ze 3 správně. ${esc(txt)}${first?" +1 bod k extra jedničce.":""}</p>`);if(first)confetti();}
+function sideEnd(id,good,txt){const _pc=cardsCount();setTimeout(()=>cardCheck(_pc),1100);const first=!G.side[id];G.side[id]=true;if(first)G.pts+=5;saveG();drawPath();if(first)submitExtra("odbočka "+id+" ("+good+"/3)");left(`<div class="kicker">Odbočka splněna</div><div class="big">${first?"+5 ★":"✓"}</div><p class="cp" style="margin-top:12px">${good} ze 3 správně. ${esc(txt)}${first?" +1 bod k extra jedničce.":""}</p>`);if(first)confetti();}
 function strength(p){let s=0;if(p.length>=8)s++;if(p.length>=14)s++;if(/[A-ZÁ-Ž]/.test(p)&&/[a-zá-ž]/.test(p))s++;if(/\d/.test(p))s++;if(/[-_!.]/.test(p))s++;if(/simek|sadska|kostka|123/i.test(p))s=Math.max(0,s-2);return s;}
 function sidePassword(){
   const Q=[{t:"Klub zakládá web pro turnaj. Které heslo je nejbezpečnější?",o:["simek123","Sadska2026","kostka","Zelený-Slon-Hází-Kostkou7"],a:3,e:"Dlouhé heslo z několika slov se hádá nejhůř. Jména, roky a běžná slova útočník zkouší první."},
@@ -666,6 +671,32 @@ function sideFair(){
    {t:"Kolikrát by u férové kostky padla šestka, když hodíš 60×?",o:["Asi 6×","Asi 10×","Asi 20×"],a:1,e:"60 : 6 = asi 10× každé číslo. Přesně to skoro nikdy nevyjde, ale velký rozdíl je podezřelý."},
    {t:"Kolik hodů je potřeba, aby se podvod dal poznat jistěji?",o:["Méně hodů","Víc hodů","Na počtu nezáleží"],a:1,e:"Čím víc hodů, tím méně hraje roli náhoda."}];
   quiz(`<div class="kicker">Dobrovolná odbočka, data</div><h1 class="title" style="font-size:clamp(34px,4.4vw,52px)">Podezřelá kostka</h1>`,Q,()=>{$("#right").innerHTML=`<div class="demo"><div class="dice2">${chart(counts[0],"A")}${chart(counts[1],"B")}</div></div>`;},good=>sideEnd("d1",good,"Podvodník odhalen!"));}
+
+function sideTour(){
+  const R=rng(seed("tour")),P=["Ema","Kuba","Lucka","Tom"],pts=[0,0,0,0],M=[];
+  for(let i=0;i<4;i++)for(let j=i+1;j<4;j++){const r=R();const w=r<.42?i:r<.84?j:-1;M.push([i,j,w]);if(w<0){pts[i]++;pts[j]++;}else pts[w]+=3;}
+  let best=pts.indexOf(Math.max(...pts));const tie=pts.filter(v=>v===pts[best]).length>1;
+  if(tie){const m=M.find(x=>x[2]<0&&(x[0]===best||x[1]===best))||M.find(x=>x[0]===best||x[1]===best);if(m[2]<0){m[2]=best;const o=m[0]===best?m[1]:m[0];pts[best]+=2;pts[o]--;}else{pts[best]+=3;const o=m[2];pts[o]-=3;m[2]=best;}best=pts.indexOf(Math.max(...pts));}
+  const ask=(best+1+Math.floor(R()*3))%4,draws=M.filter(x=>x[2]<0).length;
+  const opts=(v,ex)=>{const o=[v];let d=1;while(o.length<3){[v+d,v-d].forEach(x=>{if(x>=0&&o.length<3&&!o.includes(x)&&x!==ex)o.push(x);});d++;}o.sort((a,b)=>a-b);return {o:o.map(String),a:o.indexOf(v)};};
+  const q2=opts(pts[ask]),q3=opts(draws);
+  const Q=[{t:"Výhra = 3 body, remíza = 1 bod, prohra = 0. Kdo vyhrál turnaj?",o:P,a:best,e:"Body: "+P.map((n,i)=>n+" "+pts[i]).join(", ")+"."},
+   {t:"Kolik bodů získal(a) "+P[ask]+"?",o:q2.o,a:q2.a,e:"Sečti body ze všech zápasů, kde hrál(a) "+P[ask]+": "+pts[ask]+"."},
+   {t:"Kolik zápasů skončilo remízou?",o:q3.o,a:q3.a,e:"Remízy jsou zápasy s výsledkem „remíza“: "+draws+"."}];
+  quiz(`<div class="kicker">Dobrovolná odbočka, data</div><h1 class="title" style="font-size:clamp(34px,4.4vw,52px)">Turnajová tabulka</h1><p class="cp">Na pouti se hrál turnaj v piškvorkách. Každý hrál s každým. Spočítej to z výsledků.</p>`,Q,()=>{
+    $("#right").innerHTML=`<div class="demo" style="text-align:left"><b style="font:800 18px Nunito">Výsledky zápasů</b><table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:17px">${M.map(m=>`<tr style="border-bottom:1px solid var(--line)"><td style="padding:6px">${P[m[0]]} – ${P[m[1]]}</td><td style="padding:6px;text-align:right"><b>${m[2]<0?"remíza":"vyhrál(a) "+P[m[2]]}</b></td></tr>`).join("")}</table></div>`;},
+    good=>sideEnd("t1",good,"Tabulka sedí, vítěz dostane perník!"));}
+function sideChron(){
+  const R=rng(seed("kron")),mon=["září","říjen","listopad","prosinec","leden","únor"],rows=mon.map(m=>{const d=5+Math.floor(R()*8),g=4+Math.floor(R()*8);return {m,d,g,s:d+g};});
+  const bad=Math.floor(R()*6);rows[bad].s+=R()<.5?3:-2;
+  const dates=["14. 9. 1748","31. 11. 1748","2. 2. 1749"];const dPos=Math.floor(R()*3);const D=[...dates];[D[1],D[dPos]]=[D[dPos],D[1]];
+  const Q=[{t:"V tabulce návštěv kroužku je jeden součet špatně. Ve kterém měsíci?",o:mon,a:bad,e:`V měsíci ${mon[bad]}: ${rows[bad].d} + ${rows[bad].g} = ${rows[bad].d+rows[bad].g}, ne ${rows[bad].s}.`},
+   {t:"Kronikář zapsal tři data stavby Mariánského sloupu. Které datum nemůže existovat?",o:D,a:D.indexOf("31. 11. 1748"),e:"Listopad má jen 30 dní, takže 31. 11. neexistuje."},
+   {t:"Jak chyby v datech najde počítač nejrychleji?",o:["Pravidlem, třeba součet musí sedět","Náhodným výběrem řádků","Nenajde, musí to dělat člověk"],a:0,e:"Program projde všechny řádky a zkontroluje pravidlo. Tabulky to umí taky – vzorcem."}];
+  quiz(`<div class="kicker">Dobrovolná odbočka, data</div><h1 class="title" style="font-size:clamp(34px,4.4vw,52px)">Chyby v kronice</h1><p class="cp">Redakce dostala z městské kroniky tabulku a data. Najdi chyby dřív, než vyjdou ve zpravodaji.</p>`,Q,(x)=>{
+    const k=Q.indexOf(x);$("#right").innerHTML=k===1?`<div class="demo"><div style="font-size:60px">🏛️📜</div>${D.map(d=>`<p class="cp" style="font:800 22px Nunito">${d}</p>`).join("")}</div>`:
+    `<div class="demo" style="text-align:left"><b style="font:800 18px Nunito">Návštěvy kroužku</b><table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:17px"><tr><th style="text-align:left;padding:5px">Měsíc</th><th>Holky</th><th>Kluci</th><th>Celkem</th></tr>${rows.map(r=>`<tr style="border-top:1px solid var(--line)"><td style="padding:5px">${r.m}</td><td style="text-align:center">${r.d}</td><td style="text-align:center">${r.g}</td><td style="text-align:center"><b>${r.s}</b></td></tr>`).join("")}</table></div>`;},
+    good=>sideEnd("k1",good,"Zpravodaj vyjde bez chyb!"));}
 
 /* ===== modaly, pravidla ===== */
 function modal(h,lock){$("#mbox").innerHTML=(lock?"":'<button class="x" id="mx" aria-label="Zavřít">✕</button>')+h;$("#modal").classList.add("on");if(!lock)$("#mx").onclick=closeModal;$("#modal").dataset.lock=lock?"1":"";}
@@ -691,7 +722,7 @@ function confetti(){if(matchMedia("(prefers-reduced-motion: reduce)").matches)re
 
 
 /* ===================== v5: ODMĚNY, KÓDY, KARTY ===================== */
-const CFG5={MAIL_URL:"",DOMAIN:"zs-sadska.cz",TEACHER:"horak@zs-sadska.cz",SIGN:"Sadska2D-2026-Karty"};
+const CFG5={MAIL_URL:"https://script.google.com/macros/s/AKfycbza0sW6GtUm1DAdZbn0ZGSPk917VMtfBiQPa5jJEw5WzzqO-BTtdoQjq8ry6DHH_npeNA/exec",PAGE_URL:"https://horalu.github.io/cesta-sadskou/",GRADES:[5,6,7,8,9],OPEN:["8"],DEADLINE:{"8":"4. 1. 2027"},LETTERS:["A","B","C"],DOMAIN:"zs-sadska.cz",TEACHER:"horak@zs-sadska.cz",SIGN:"Sadska2D-2026-Karty"};
 const AL5="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const plain5=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z]/g,"");
 const CARDS=[
@@ -703,7 +734,7 @@ const CARDS=[
  {e:"🏰",n:"Knížecí hrad",t:"I o hradu, který v Sadské kdysi stál, je tabule naučné stezky."},
  {e:"🏞️",n:"Jezero",t:"Severně od města leží jezero, v létě oblíbené místo na koupání."},
  {e:"🌲",n:"Kersko",t:"Lesní osada Kersko. Vede tudy Naučná stezka Bohumila Hrabala, který tu měl chatu."}];
-function cardsCount(){let n=0;["l1","l2","l4"].forEach(l=>n+=Object.keys(G.ch[l]||{}).length);return n+(G.side.d1?1:0)+(G.side.h1?1:0);}
+function cardsCount(){let n=0;["l1","l2","l4"].forEach(l=>n+=Object.keys(G.ch[l]||{}).length);return n+["d1","h1","t1","k1"].filter(k=>G.side[k]).length;}
 const cardsOwned=()=>Math.min(CARDS.length,cardsCount());
 const jokers=()=>Math.max(0,Math.floor(cardsOwned()/2)-(G.jUsed||0));
 function cardHTML(c,big){return `<div style="background:linear-gradient(160deg,#173e50,#0d2636);border:3px solid ${big?"#ffcf4a":"#3fd9c4"};border-radius:20px;padding:${big?"22px":"12px"};text-align:center;color:#eef6f9"><div style="font-size:${big?72:40}px;line-height:1.1">${c.e}</div><div style="font:900 ${big?26:16}px Nunito;margin-top:6px">${esc(c.n)}</div>${big?`<p style="margin:8px 0 0;font-size:16px">${esc(c.t)}</p>`:""}</div>`;}
@@ -725,6 +756,11 @@ function sendMail5(to,subject,text,silent){
   if(CFG5.MAIL_URL){const body=JSON.stringify({key:"sadska3d",to,subject,text,name:G.name});
     try{if(silent&&navigator.sendBeacon)navigator.sendBeacon(CFG5.MAIL_URL,body);else fetch(CFG5.MAIL_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body});return "sent";}catch(e){}}
   if(!silent)location.href="mailto:"+to+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(text);return "mailto";}
+function submit5(id,who){const d=G.detail[id]||"",m=d.match(/body (\d+)/),h=d.match(/(?:nápovědy|omyly) (\d+)/);
+  const rec={key:"sadska3d",type:"submit",cls:G.test?"TEST":(G.cls||"?"),name:G.name,to:G.email,lesson:NAMES[id]+(who?" · "+who:""),points:m?+m[1]:"",hints:h?+h[1]:"",hexOk:!!(G.hexOk&&G.hexOk[id]),grade:G.grades[id],code:makeSave()};
+  if(!CFG5.MAIL_URL)return;try{fetch(CFG5.MAIL_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify(rec)}).then(()=>toast5("✓ Odevzdáno panu učiteli")).catch(()=>toast5("Odeslání se nepovedlo – ulož si kód 💾"));}catch(e){}}
+function submitExtra(label){if(!CFG5.MAIL_URL)return;const rec={key:"sadska3d",type:"submit",cls:G.test?"TEST":(G.cls||"?"),name:G.name,to:G.email,lesson:"Navíc: "+label,points:extraPts(),hints:"",hexOk:false,grade:extraPts()>=EXTRA_NEED?"extra 1":"",code:makeSave()};
+  try{fetch(CFG5.MAIL_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify(rec)});}catch(e){}}
 function ideaModal(){
   modal(`<h2>Navrhni zakázku</h2><p class="cp">Máš nápad na výzvu nebo odbočku? Napiš ho. Když se panu učiteli bude líbit, objeví se ve hře s tvým jménem.</p><textarea id="idt" rows="5" style="width:100%;font:inherit;font-size:17px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--raised);color:var(--ink)" placeholder="Např.: micro:bit hlídá, jestli někdo otevřel dveře do klubovny…"></textarea><div class="row"><button class="btn go" id="ids">Poslat panu učiteli</button></div><p id="idm"></p>`);
   $("#ids").onclick=()=>{const t=$("#idt").value.trim();if(t.length<10){$("#idm").textContent="Napiš trochu víc.";return;}const r=sendMail5(CFG5.TEACHER,"Návrh zakázky: "+G.name,"Žák: "+G.name+" ("+(G.email||"")+")\n\nNávrh:\n"+t);if(r==="sent")$("#idm").innerHTML='<span style="color:var(--ok)">Odesláno, díky!</span>';};}
@@ -741,7 +777,7 @@ function makeSave(){
   bp(a,cur,3);bp(a,S?Math.min(7,S.step):0,3);bp(a,S?Math.min(31,S.pen||0):0,5);bp(a,G.disp==="tecky"?1:0,1);
   [1,2,3,4].forEach(i=>bp(a,G.ch.l1[i]?1:0,1));[1,2,3].forEach(i=>bp(a,G.ch.l2[i]?1:0,1));[1,2].forEach(i=>bp(a,G.ch.l4[i]?1:0,1));
   bp(a,G.side.d1?1:0,1);bp(a,G.side.h1?1:0,1);bp(a,G.helper?1:0,1);bp(a,Math.min(7,G.jUsed||0),3);bp(a,Math.min(511,G.pts),9);
-  LS.forEach(l=>bp(a,Math.min(7,G.grades[l]||0),3));LS.forEach(l=>bp(a,G.conf&&G.conf[l]?1:0,1));bp(a,S&&S.hexOk&&!S.hexSkip?1:0,1);LS.forEach(l=>bp(a,G.hexOk&&G.hexOk[l]?1:0,1));
+  LS.forEach(l=>bp(a,Math.min(7,G.grades[l]||0),3));LS.forEach(l=>bp(a,G.conf&&G.conf[l]?1:0,1));bp(a,S&&S.hexOk&&!S.hexSkip?1:0,1);LS.forEach(l=>bp(a,G.hexOk&&G.hexOk[l]?1:0,1));bp(a,G.side.t1?1:0,1);bp(a,G.side.k1?1:0,1);
   while(a.length%5)a.push(0);
   const e=G.email,k=ks5(e,a.length),pb=a.join("");let s="";for(let i=0;i<a.length;i+=5){let v=0;for(let j=0;j<5;j++)v=(v<<1)|(a[i+j]^k[i+j]);s+=AL5[v];}
   const mac=fnv(e+"|"+pb+"|"+CFG5.SIGN)&0xFFFFF;for(let i=3;i>=0;i--)s+=AL5[(mac>>>(i*5))&31];
@@ -753,11 +789,11 @@ function readSave(code,e){
   let mac=0;for(const c of s.slice(-4)){const v=AL5.indexOf(c);if(v<0)return null;mac=(mac<<5)|v;}
   if(((fnv(e+"|"+a.join("")+"|"+CFG5.SIGN)&0xFFFFF)>>>0)!==(mac>>>0))return null;
   let p=0;const t=w=>{const v=bt(a,p,w);p+=w;return v;};if(t(2)!==3)return null;
-  const d={unl:LS.map(()=>t(1)),done:LS.map(()=>t(1)),cur:t(3),step:t(3),pen:t(5),disp:t(1),c1:[t(1),t(1),t(1),t(1)],c2:[t(1),t(1),t(1)],c4:[t(1),t(1)],d1:t(1),h1:t(1),helper:t(1),jUsed:t(3),pts:t(9)};d.gr=LS.map(()=>t(3));d.conf=LS.map(()=>t(1));d.hx=t(1);d.hok=LS.map(()=>t(1));return d;}
+  const d={unl:LS.map(()=>t(1)),done:LS.map(()=>t(1)),cur:t(3),step:t(3),pen:t(5),disp:t(1),c1:[t(1),t(1),t(1),t(1)],c2:[t(1),t(1),t(1)],c4:[t(1),t(1)],d1:t(1),h1:t(1),helper:t(1),jUsed:t(3),pts:t(9)};d.gr=LS.map(()=>t(3));d.conf=LS.map(()=>t(1));d.hx=t(1);d.hok=LS.map(()=>t(1));d.t1=t(1);d.k1=t(1);return d;}
 function applySave(d){
   LS.forEach((l,i)=>{if(d.unl[i])G.unlocked[l]=true;if(d.done[i])G.done[l]=true;if(d.gr[i]){G.grades[l]=d.gr[i];G.detail[l]="obnoveno z kódu";}if(d.conf[i]){G.conf=G.conf||{};G.conf[l]=true;}if(d.hok[i]){G.hexOk=G.hexOk||{};G.hexOk[l]=1;}});
   G.disp=d.disp?"tecky":"cislo";d.c1.forEach((v,i)=>{if(v)G.ch.l1[i+1]=true;});d.c2.forEach((v,i)=>{if(v)G.ch.l2[i+1]=true;});d.c4.forEach((v,i)=>{if(v)G.ch.l4[i+1]=true;});
-  if(d.d1)G.side.d1=true;if(d.h1)G.side.h1=true;G.helper=!!d.helper;G.jUsed=d.jUsed;G.pts=d.pts;
+  if(d.d1)G.side.d1=true;if(d.h1)G.side.h1=true;if(d.t1)G.side.t1=true;if(d.k1)G.side.k1=true;G.helper=!!d.helper;G.jUsed=d.jUsed;G.pts=d.pts;
   const S=d.cur===1?S1:d.cur===2?S2:null;if(S){S.phase="steps";S.step=d.step;S.pen=d.pen;S.hints=0;if(d.hx){S.hexOk=true;S.hexRes={file:"-",name:"obnoveno z kódu",R:[{t:"Program už byl zkontrolován",ok:true}]};}for(let i=0;i<d.step;i++)S.qdone[i]=1;G.view={t:"lesson",id:LS[d.cur-1]};}
   else{const nx=LS.find(l=>G.unlocked[l]&&!G.done[l]);G.view={t:"lesson",id:nx||"l1"};}}
 let lastSent5="";
@@ -767,34 +803,42 @@ function saveModal(){const code=makeSave();
    <p style="color:var(--soft);font-size:15px">Pro jistotu si kód i zapiš. Doma nebo příští hodinu se přihlas jménem a tímhle kódem.</p><div id="sm"></div>`);
   $("#mail").onclick=()=>{if(sendMail5(G.email,"Tvůj kód do hry Cesta Sadskou",mailText(code))==="sent"){lastSent5=code;$("#sm").innerHTML='<p class="cp" style="color:var(--ok)">Odesláno, zkontroluj schránku.</p>';}};
   $("#copy").onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(code).then(()=>{$("#copy").textContent="Zkopírováno ✓";});};}
-const mailText=code=>`Ahoj ${G.name.split(" ")[0]},\n\ntvůj kód do hry Cesta Sadskou:\n\n${code}\n\nPři přihlášení napiš jméno, příjmení a tenhle kód. Hra tě vrátí tam, kde jsi skončil.\n\nHra: ${location.href.split("#")[0]}`;
+const mailText=code=>`Ahoj ${G.name.split(" ")[0]},\n\ntvůj kód do hry Cesta Sadskou:\n\n${code}\n\nPři přihlášení napiš jméno, příjmení a tenhle kód. Hra tě vrátí tam, kde jsi skončil.\n\nHra: ${CFG5.PAGE_URL}`;
 addEventListener("pagehide",()=>{if(G.email&&CFG5.MAIL_URL){const c=makeSave();if(c!==lastSent5)sendMail5(G.email,"Tvůj kód do hry Cesta Sadskou",mailText(c),true);}});
 
 /* ---------- přihlášení ---------- */
 function login(){
   modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Cesta Sadskou</h2><button class="btn ghost sm" id="t5">🧪 Test (učitel)</button></div><p class="cp">Každá hodina je jedna zastávka na cestě po Sadské.</p>
    <div class="row" style="gap:8px"><div style="flex:1;min-width:140px"><label class="l" for="jm">Jméno</label><input class="txt" id="jm" placeholder="Jan" autocomplete="off"></div><div style="flex:1;min-width:140px"><label class="l" for="pr">Příjmení</label><input class="txt" id="pr" placeholder="Novák" autocomplete="off"></div></div>
+   <label class="l">Třída</label><div class="row" style="gap:8px;margin-top:0">${CFG5.GRADES.map(c=>`<button class="btn ghost sm" data-roc="${c}">${c}.</button>`).join("")}<span style="width:14px"></span>${CFG5.LETTERS.map(c=>`<button class="btn ghost sm" data-pis="${c}">${c}</button>`).join("")}</div>
    <p style="margin:0 0 10px;color:var(--soft)">Tvůj e-mail: <b id="em" style="color:var(--ink)">…</b></p>
    <label class="l" for="kc">Kód z minula <span style="color:var(--soft);font-weight:400">(poprvé nech prázdné)</span></label><input class="txt" id="kc" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" style="font-family:'JetBrains Mono',monospace;text-transform:uppercase">
    <p id="lm" style="color:var(--warn);margin:0"></p><div class="row"><button class="btn go" id="go5">Vyrazit</button></div>`,true);
-  $("#t5").onclick=startTest;
+  $("#t5").onclick=startTest;let roc="",pis="";
+  const pick=(attr,set)=>$$(`[data-${attr}]`).forEach(b=>b.onclick=()=>{set(b.dataset[attr]);$$(`[data-${attr}]`).forEach(x=>x.className="btn sm "+(x===b?"go":"ghost"));});
+  pick("roc",v=>roc=v);pick("pis",v=>pis=v);
   const em=()=>plain5($("#pr").value)+"."+plain5($("#jm").value)+"@"+CFG5.DOMAIN;
   const up=()=>{$("#em").textContent=$("#jm").value&&$("#pr").value?em():"…";};$("#jm").oninput=up;$("#pr").oninput=up;
-  const go=()=>{const j=$("#jm").value.trim(),p=$("#pr").value.trim();if(!j||!p){$("#lm").textContent="Napiš jméno i příjmení.";return;}
-    const e=em(),code=$("#kc").value.trim();const ng=FRESH();ng.name=j+" "+p;ng.email=e;
+  const go=()=>{const j=$("#jm").value.trim(),p=$("#pr").value.trim();if(!j||!p){$("#lm").textContent="Napiš jméno i příjmení.";return;}if(!roc||!pis){$("#lm").textContent="Vyber svou třídu: číslo i písmeno.";return;}const cls=roc+"."+pis;
+    const e=em(),code=$("#kc").value.trim();const ng=FRESH();ng.name=j+" "+p;ng.email=e;ng.cls=cls;
     if(code){const d=readSave(code,e);if(!d){$("#lm").textContent="Kód nesedí k tomuhle jménu. Zkontroluj ho v e-mailu.";return;}G=ng;applySave(d);}else{G=ng;G.view={t:"lesson",id:"l1"};}
     saveG();closeModal();render();drawHud5();};
   $("#go5").onclick=go;$("#kc").onkeydown=e=>{if(e.key==="Enter")go();};$("#jm").focus();}
 
 /* ---------- HUD, odznaky, pravidla, teploměr ---------- */
 function drawHud5(){const b=$("#bCards");if(b)b.innerHTML="🃏 "+cardsOwned()+"/"+CARDS.length+(jokers()?" · žolík "+jokers():"");}
-$("#bSave").onclick=()=>{if(G.name)saveModal();};$("#bCards").onclick=showCards;
+$("#bSave").onclick=()=>{if(G.name)saveModal();};
+$("#bBug").onclick=()=>{if(!G.name)return;const where=G.view.t+":"+G.view.id+(curLesson()?" krok "+((curLesson()===1?S1:S2).step+1):"");
+  modal(`<h2>🐞 Našel jsem chybu</h2><p class="cp">Napiš, co nefunguje nebo čemu nerozumíš. Pomůžeš vylepšit hru!</p><textarea id="bgt" rows="5" style="width:100%;font:inherit;font-size:17px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--raised);color:var(--ink)" placeholder="Např.: U kroku 3 nejde kliknout na Další…"></textarea><div class="row"><button class="btn go" id="bgs">Odeslat</button></div><p id="bgm"></p>`);
+  $("#bgs").onclick=()=>{const t=$("#bgt").value.trim();if(t.length<5){$("#bgm").textContent="Napiš trochu víc.";return;}
+    if(CFG5.MAIL_URL)try{fetch(CFG5.MAIL_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify({key:"sadska3d",type:"submit",cls:G.test?"TEST":(G.cls||"?"),name:G.name,to:G.email,lesson:"🐞 "+where+" · "+t.slice(0,800),points:"",hints:"",hexOk:false,grade:"",code:makeSave()})});}catch(e){}
+    $("#bgm").innerHTML='<span style="color:var(--ok)">Díky, odesláno panu učiteli!</span>';$("#bgt").value="";};};$("#bCards").onclick=showCards;
 $("#bBadges").onclick=()=>{const B=[["🎯","Bez nápovědy",Object.values(G.grades).some(g=>g===1)],["🎲","Mistr kostky",Object.keys(G.ch.l1).length>=3],["💘","Srdcař",!!G.done.l2],["🕵️","Detektiv internetu",!!G.done.l3],["🔑","Strážce hesel",!!G.side.h1],["📊","Datový detektiv",!!G.side.d1],["🚆","Navigátor",!!G.done.l4],["🤝","Pomocník mistra",!!G.helper],["🃏","Sběratel",cardsOwned()>=4],["🏆","Mistr Sadské",cardsOwned()===CARDS.length]];
  modal(`<h2>Odznaky</h2><div class="badges">${B.map(([e,n,g])=>`<div class="badge ${g?"got":""}"><div class="e">${e}</div><b>${n}</b></div>`).join("")}</div><div class="row" style="margin-top:14px"><button class="btn ghost sm" id="hlp">Učitel: udělit Pomocníka mistra</button></div>`);
  $("#hlp").onclick=()=>dlgPin(()=>{G.helper=true;saveG();$("#bBadges").onclick();});};
 $("#bRules").onclick=()=>{modal(`<h2>Pravidla a odměny</h2>
  <div class="box2"><span class="tag must">Každou hodinu</span><h3>Jedna zastávka</h3><ol><li>Napiš heslo hodiny z tabule.</li><li>Splň kroky. Programovací hodina: nahraj program do micro:bitu a ukaž ho.</li><li>Odcházíš dřív? <b>💾 Uložit kód</b> a příště pokračuješ.</li></ol></div>
- <div class="box2"><h3>Známka</h3><p>Programování: začínáš s <b>10 body</b>. Nápověda stojí body: rada 1, ukázka 2, celé řešení 3. <b>9–10 bodů = 1, 7–8 = 2, 5–6 = 3, 3–4 = 4, méně = 5.</b> Program musí fungovat na micro:bitu a pan učitel ho zkontroluje. Nefunguje, nebo ho neukážeš? Pak je to 5. Hodina bez programování se hodnotí podle bodů za odpovědi. Konečnou známku zapisuje pan učitel.</p></div>
+ <div class="box2"><h3>Známka</h3><p>Programování: začínáš s <b>10 body</b>. Nápověda stojí body: rada 1, ukázka 2, celé řešení 3. <b>9–10 bodů = 1, 7–8 = 2, 5–6 = 3, 3–4 = 4, méně = 5.</b> Program musí fungovat na micro:bitu a pan učitel ho zkontroluje. Nefunguje, nebo ho neukážeš? Pak je to 5. Hodina bez programování se hodnotí podle bodů za odpovědi. Konečnou známku zapisuje pan učitel.</p></div>${CFG5.DEADLINE[(G.cls||"")[0]]?`<div class="box2"><span class="tag must">Tvoje třída</span><h3>Testovací cesta – odevzdej do ${CFG5.DEADLINE[G.cls[0]]}</h3><p>První heslo dá pan učitel. Heslo další zastávky dostaneš hned po dokončení té předchozí, takže můžeš pokračovat i doma. Počítá se tvůj nejlepší pokus. Hlavní úkol: <b>vyzkoušet hru a hlásit chyby přes 🐞</b>.</p></div>`:""}
  <div class="box2"><span class="tag vol">Dobrovolné</span><h3>Odměny za práci navíc</h3><ul>
   <li><b>Karta Sadské</b> za každou výzvu nebo odbočku (celkem ${CARDS.length}).</li>
   <li><b>Žolík 🃏</b> za každé 2 karty: jedna nápověda, která se nepočítá do známky.</li>
@@ -821,7 +865,7 @@ function thermo(){let T={};try{T=JSON.parse(localStorage.getItem("ukazatel")||"{
   draw();}
 
 /* ===================== TESTOVACÍ REŽIM (učitel) ===================== */
-const EXTRAS=[["ch","l1",1],["ch","l1",2],["ch","l1",3],["ch","l1",4],["side","d1"],["side","h1"],["ch","l2",1],["ch","l2",2],["ch","l2",3],["ch","l4",1],["ch","l4",2]];
+const EXTRAS=[["ch","l1",1],["ch","l1",2],["ch","l1",3],["ch","l1",4],["side","d1"],["side","h1"],["side","t1"],["side","k1"],["ch","l2",1],["ch","l2",2],["ch","l2",3],["ch","l4",1],["ch","l4",2]];
 function startTest(){dlgPin(startTestOk);}
 function startTestOk(){
   G=FRESH();G.name="Test Učitel";G.email="ucitel.test@"+CFG5.DOMAIN;G.test=true;LS.forEach(l=>G.unlocked[l]=true);G.view={t:"lesson",id:"l1"};
@@ -846,13 +890,13 @@ function testPanel(){
   $("#tRestartL").onclick=()=>{Object.assign(S1,newS());Object.assign(S2,newS());S3.part=0;closeModal();render();};
   $("#tCard").onclick=()=>{const pc=cardsCount();const x=EXTRAS.find(e=>e[0]==="ch"?!G.ch[e[1]][e[2]]:!G.side[e[1]]);if(!x)return;if(x[0]==="ch")G.ch[x[1]][x[2]]=true;else G.side[x[1]]=true;G.pts+=5;saveG();drawPath();cardCheck(pc);};
   $("#tAll").onclick=()=>{EXTRAS.forEach(e=>{if(e[0]==="ch")G.ch[e[1]][e[2]]=true;else G.side[e[1]]=true;});re();};
-  $("#tNone").onclick=()=>{G.ch={l1:{},l2:{},l4:{}};delete G.side.d1;delete G.side.h1;G.jUsed=0;re();};
+  $("#tNone").onclick=()=>{G.ch={l1:{},l2:{},l4:{}};G.side={};G.jUsed=0;re();};
   $("#tJok").onclick=()=>{G.jUsed=0;re();};$("#tHelp").onclick=()=>{G.helper=!G.helper;re();};$("#tThermo").onclick=thermo;
   $("#tSetName").onclick=()=>{const n=$("#tName").value.trim();if(n){G.name=n;re();render();}};
   $("#tRestore").onclick=()=>{const c=makeSave(),e=G.email,d=readSave(c,e);if(!d){toast5("Kód se nepodařilo přečíst!");return;}const keep={name:G.name,email:e};G=FRESH();Object.assign(G,keep);G.test=true;Object.assign(S1,newS());Object.assign(S2,newS());applySave(d);saveG();closeModal();render();drawHud5();toast5("Obnoveno z kódu "+c);};
   $("#vGo").onclick=()=>{const e=plain5($("#vP").value)+"."+plain5($("#vJ").value)+"@"+CFG5.DOMAIN,d=readSave($("#vK").value,e);
     if(!d){$("#vOut").innerHTML='<p style="color:var(--warn)">Kód k tomuhle jménu nesedí (překlep, nebo patří jinému žákovi).</p>';return;}
-    const ex=d.c1.filter(Boolean).length+d.c2.filter(Boolean).length+d.c4.filter(Boolean).length+d.d1+d.h1;
+    const ex=d.c1.filter(Boolean).length+d.c2.filter(Boolean).length+d.c4.filter(Boolean).length+d.d1+d.h1+d.t1+d.k1;
     $("#vOut").innerHTML=`<p style="color:var(--ok)">Kód platí pro ${esc(e)}.</p><ul>${LS.map((l,i)=>`<li>${NAMES[l]}: ${d.done[i]?"splněno, známka "+(d.gr[i]||"?"):d.cur===i+1?"rozpracováno, krok "+(d.step+1)+", body "+Math.max(0,10-d.pen):d.unl[i]?"odemčeno":"–"}</li>`).join("")}<li>Výzvy a odbočky: ${ex} · karty: ${Math.min(8,ex)} · žolíci použité: ${d.jUsed} · ★ ${d.pts}${d.helper?" · Pomocník mistra":""}</li></ul>`;};
   $("#tTheme").onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==="light"?"dark":"light";};
   $("#tPhone").onclick=()=>{window.open(location.href,"_blank","width=400,height=820");};
@@ -877,7 +921,7 @@ function teacherCheck(id){dlgPin(()=>{const g=G.grades[id]||1;
   dlgOpen(`<h3 style="font:900 22px Nunito;margin:0 0 6px">Kontrola: ${esc(NAMES[id])}</h3><p style="margin:0 0 10px;color:var(--soft)">${esc(G.name)} · návrh hry: ${g}</p>
    <div class="row"><button class="btn go" id="cOk">✓ Funguje, známka ${g}</button><button class="btn hint" id="cBad">✗ Nefunguje / neukázal: 5</button></div>
    <p style="margin:10px 0 4px">Jiná známka:</p><div class="row">${[1,2,3,4,5].map(n=>`<button class="btn ghost sm" data-gn="${n}">${n}</button>`).join("")}</div><div class="row"><button class="btn ghost sm" id="cNo">Zrušit</button></div>`);
-  const set=n=>{G.grades[id]=n;G.conf=G.conf||{};G.conf[id]=true;G.detail[id]=(G.detail[id]||"")+(n===5?" · nefunguje":"");saveG();dlgClose();render();toast5("Zapsáno: "+NAMES[id]+" – známka "+n);};
+  const set=n=>{G.grades[id]=n;G.conf=G.conf||{};G.conf[id]=true;G.detail[id]=(G.detail[id]||"")+(n===5?" · nefunguje":"");saveG();dlgClose();render();submit5(id,"učitel");toast5("Zapsáno: "+NAMES[id]+" – známka "+n);};
   $("#cOk").onclick=()=>set(g);$("#cBad").onclick=()=>set(5);$$("[data-gn]").forEach(b=>b.onclick=()=>set(+b.dataset.gn));$("#cNo").onclick=dlgClose;});}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-confirm]");if(b)teacherCheck(b.dataset.confirm);});
 /* ===================== ODEVZDÁNÍ PROGRAMU (.hex) ===================== */

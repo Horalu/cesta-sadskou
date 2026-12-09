@@ -145,6 +145,8 @@ h1,h2,h3{font-family:Nunito,Lexend,sans-serif;margin:0}
 .box2{background:var(--raised);border-radius:16px;padding:14px 16px;margin:10px 0}
 .box2 h3{font:800 19px Nunito;margin-bottom:4px}
 .box2 ol,.box2 ul{margin:4px 0;padding-left:20px}
+.send-steps li{margin:8px 0;line-height:1.5}.send-steps small{color:var(--soft)}
+.code.cpy{display:inline-block;font-size:17px;padding:4px 10px;margin:0 4px;border-radius:10px;word-break:break-all}
 input.txt{font:inherit;font-size:18px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;width:100%;background:var(--raised);color:var(--ink);margin:4px 0 10px}
 label.l{font-weight:600}
 .badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -288,11 +290,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
 /* ===================== NASTAVENÍ PRO UČITELE =====================
    Termíny a pravidla se mění jen tady. Časy jsou místní (Praha).        */
 const CFG={
-  VERZE:"testovací verze 3",
+  VERZE:"testovací verze 4",
   MAIL:"lukashorak00@gmail.com",                                 /* DOPLŇ: adresa, kam chodí odevzdání, žádosti o nápravu a zpětná vazba */
   DOMAIN:"zs-sadska.cz",
   TRIDY:[5,6,7,8,9].flatMap(r=>["A","B","C"].map(t=>r+"."+t)),
-  ZAMCENO:[5,6],                           /* ročníky, kterým se levely odemykají heslem */
+  ZAMCENO:[5,6],                           /* ročníky s týdenním odemykáním (a s cykly na začátku) */
+  START:{                                  /* 5. a 6. ročník: den, kdy třída začíná. Pak se každých 7 dní otevře další zastávka.
+                                              Třída bez data má všechno zamčené. Příklad: "5.C":"2026-12-14" */
+  },
+  TYDEN:7,
+  BONUS:[5,6,7],                           /* ročníky s jedničkami navíc (za úkol na 1 si vyberou odměnu). Ostatní: 3× lepší než 4 */                                 /* po kolika dnech se otevře další zastávka */
   HESLA:{l1:2829876883,l2:482552742,l3:1797389283,l4:3493262902,l5:598546171,l6:1683943514}, /* otisky hesel, viz seznam u učitele */
   DNI_NA_LEVEL:21,                         /* zamčené ročníky: termín = odemknutí + 21 dní */
   TERMIN:{l1:"2027-01-04T23:59",l2:"2027-01-04T23:59",l3:"2027-01-04T23:59",l4:"2027-01-04T23:59",l5:"2027-01-04T23:59",l6:"2027-01-04T23:59"},
@@ -313,7 +320,8 @@ const IC={happy:"0000001010000001000101110",heart:"0101011111111110111000100",sm
  n0:"0110010010100101001001100",n1:"0010001100001000010001110",n2:"1110000010011001000011110",n3:"1111000010001001001001100",n4:"0011001010100101111100010",n5:"1111110000111100000111110",n6:"0001000100011101000101110",n7:"1111100010001000100010000",n8:"0111010001011101000101110",n9:"0111010001011110000101110",
  d1:"0000000000001000000000000",d2:"1000000000000000000000001",d3:"1000000000001000000000001",d4:"1000100000000000000010001",d5:"1000100000001000000010001",d6:"1000100000100010000010001",
  h0:"0000000000000000000000100",h1:"0000000000000000111000100",h2:"0000000000111110111000100",h3:"0000011111111110111000100",h4:"0101011111111110111000100",
- L:"1000010000100001000011110",rock:"0000001110011100111000000",scis:"1100111010001001101011001",paper:"1111110001100011000111111",o:"0000001100100101001001100",v:"0000010010100100101000100",e:"0000001100111101000001110",off:"0000000000000000000000000"};
+ L:"1000010000100001000011110",diamond:"0010001010100010101000100",smalldiamond:"0000000100010100010000000",
+ aw:"0010001000111110100000100",ae:"0010000010111110001000100",an:"0010001110101010010000100",as:"0010000100101010111000100",rock:"0000001110011100111000000",scis:"1100111010001001101011001",paper:"1111110001100011000111111",o:"0000001100100101001001100",v:"0000010010100100101000100",e:"0000001100111101000001110",off:"0000000000000000000000000"};
 
 /* ===== deska ===== */
 const BOARD={mode:"lesson",disp:"cislo",lucky:6,count:0,p1:0,p2:0,busy:false};
@@ -388,6 +396,7 @@ const ws=(...b)=>'<div class="ws">'+b.map(blk).join("")+"</div>";
 const onShake=b=>({c:"input",p:["při pohybu",{dd:"zatřesení"}],body:b}),onBtn=(k,b)=>({c:"input",p:["při stisknutí tlačítka",{dd:k}],body:b}),onPin=b=>({c:"input",p:["při stisknutí pinu",{dd:"P0"}],body:b}),onStart=b=>({c:"basic",p:["při startu"],body:b}),forever=b=>({c:"basic",p:["opakuj stále"],body:b});
 const icon=i=>({c:"basic",p:["ukaž ikonu",{ic:i}]}),num=v=>({c:"basic",p:["ukaž číslo",typeof v==="string"?{v}:v]}),leds=d=>({c:"basic",p:["ukaž LED",{leds:d}]}),shape=d=>({c:"basic",p:["ukaž tvar",{leds:d}]}),text=t=>({c:"basic",p:["zobraz text",{s:t}]});
 const setR=(v,a,b)=>({c:"var",p:["nastav",{v},"na",{math:["náhodné číslo od",{n:a},"do",{n:b}]}]}),chg=(v,n)=>({c:"var",p:["změň",{v},"o",{n}]});
+const arrow=d=>({c:"basic",p:["ukaž šipku",{ic:d}]});
 const rep=(n,b)=>({c:"loop",p:["opakuj",{n},"krát"],body:b}),pause=ms=>({c:"basic",p:["čekej (ms)",{n:ms}]}),clear=()=>({c:"basic",p:["vymaž obrazovku"]}),tone=()=>({c:"basic",p:["přehraj melodii",{dd:"radost"}]});
 const eq=(v,n,op)=>[{v},{dd:op||"="},typeof n==="string"?{v:n}:{n}];
 const nb=(name,where,img,t)=>`<div class="newblock"><b>Nový blok: ${esc(name)}</b> <span style="color:var(--soft);font-size:14px">(${esc(where)})</span>${img}${t}</div>`;
@@ -416,15 +425,16 @@ addEventListener("resize",()=>{clearTimeout(_fitT);_fitT=setTimeout(fitBlocks,60
 const TEACHER=2621169430; /* otisk PINu učitele */
 
 /* ===================== STAV (jen v otevřené kartě) ===================== */
-const LV=["l1","l2","l3","l4","l5","l6"];
-const NAME={l1:"Proměnná",l2:"Časovač",l3:"Když … jinak",l4:"Kámen, nůžky, papír",l5:"Hoď kostkou",l6:"Láskoměr"};
-const RNAME={l1:"Počítadlo tam i zpět",l2:"Odpočet startu",l3:"Teploměr se třemi stavy",l4:"KNP s počítadlem",l5:"Kostka 2.0",l6:"Láskoměr v procentech"};
-const ICO={l1:"📦",l2:"⏱️",l3:"🔀",l4:"✊",l5:"🎲",l6:"💘"};
-const PLACE={l1:"Knihovna",l2:"Hřiště",l3:"Skleník",l4:"Turnaj v družině",l5:"Deskový klub",l6:"Pouť na náměstí"};
+const LV=["l1","l2","l3","l4","l5","l6","c1","c2"]; /* pořadí = číslo v kódech, neměnit */
+const LV0=["l1","l2","l3","l4","l5","l6"];
+const NAME={c1:"Maják",c2:"Tanec robota",l1:"Proměnná",l2:"Časovač",l3:"Když … jinak",l4:"Kámen, nůžky, papír",l5:"Hoď kostkou",l6:"Láskoměr"};
+const RNAME={c1:"Maják, který zhasíná",c2:"Robot tančí nahoru a dolů",l1:"Počítadlo tam i zpět",l2:"Odpočet startu",l3:"Teploměr se třemi stavy",l4:"KNP s počítadlem",l5:"Kostka 2.0",l6:"Láskoměr v procentech"};
+const ICO={c1:"🗼",c2:"🤖",l1:"📦",l2:"⏱️",l3:"🔀",l4:"✊",l5:"🎲",l6:"💘"};
+const PLACE={c1:"Písák",c2:"Sokolovna",l1:"Knihovna",l2:"Hřiště",l3:"Skleník",l4:"Turnaj v družině",l5:"Deskový klub",l6:"Pouť na náměstí"};
 const COUNTS=id=>CFG.ZNAMKUJE.includes(id);
 const PH=["home","lab","steps","rate","done"];
 const newLv=()=>({u:0,ph:"home",step:0,pen:0,hints:0,used:{},qd:{},lab:0,hexOk:0,hexRes:null,skip:0,tries:0,grade:0,prev:0,at:0,late:0,req:0,why:"",rate:0,diff:0,note:"",sent:0});
-const FRESH=()=>({name:"",email:"",cls:"",disp:"cislo",lv:Object.fromEntries(LV.map(l=>[l,newLv()])),side:{},fb:0,shift:0,test:false,view:{t:"map"}});
+const FRESH=()=>({name:"",email:"",cls:"",disp:"cislo",lv:Object.fromEntries(LV.map(l=>[l,newLv()])),side:{},claim:{lv:{},side:{},last:""},fb:0,shift:0,test:false,view:{t:"map"}});
 let G=FRESH();
 function saveG(){try{sessionStorage.setItem("cesta8",JSON.stringify(G));}catch(e){}}
 function loadG(){try{const v=sessionStorage.getItem("cesta8");if(!v)return;const o=JSON.parse(v);G=Object.assign(FRESH(),o);LV.forEach(l=>G.lv[l]=Object.assign(newLv(),o.lv&&o.lv[l]));}catch(e){G=FRESH();}}
@@ -435,9 +445,22 @@ const now=()=>Date.now()+(G.shift||0)*DAY;
 const T=s=>new Date(s).getTime();
 const rocnik=()=>parseInt(G.cls)||0;
 const lockedCls=()=>CFG.ZAMCENO.includes(rocnik());
-const isLocked=id=>lockedCls()&&!G.lv[id].u;
+const bonusCls=()=>CFG.BONUS.includes(rocnik());
+const PATH=()=>lockedCls()?["c1","c2",...LV0]:LV0;       /* zastávky, které daný ročník vidí */
+const pos=id=>PATH().indexOf(id)+1;
+const startOf=()=>{const s=CFG.START[G.cls];if(s)return T(s+"T00:00");return G.test?eod(Date.now())-DAY+60e3:0;};
+const unlockAt=id=>{const s=startOf();return s?s+(pos(id)-1)*CFG.TYDEN*DAY:Infinity;};
+const isLocked=id=>lockedCls()&&now()<unlockAt(id);
+const isOne=id=>{const s=G.lv[id];return !!s.at&&s.grade===1&&!s.late&&!s.req;};
+const bonusOnes=()=>PATH().filter(isOne).length;
+const sideDone=x=>{const d=G.side[x.id]||{};return !!(d.d||d.s);};
+const claimOf=()=>G.claim=G.claim||{lv:{},side:{},last:""};
+/* odměny k výběru: jednička včas, ještě nevybraná a nejpozději do termínu zastávky (3 týdny od otevření) */
+const rewardable=()=>[...PATH().filter(l=>isOne(l)&&!isLocked(l)&&!claimOf().lv[l]&&now()<=dl(l)).map(l=>({k:"lv",id:l,t:"Jednička navíc · "+NAME[l],ico:ICO[l]})),
+  ...SIDES.filter(x=>PATH().includes(x.at)&&sideDone(x)&&!claimOf().side[x.id]).map(x=>({k:"side",id:x.id,t:"Bonus za odbočku · "+x.name,ico:x.icon}))];
+const expired=()=>PATH().filter(l=>isOne(l)&&!claimOf().lv[l]&&now()>dl(l));
 const eod=t=>{const d=new Date(t);d.setHours(23,59,0,0);return d.getTime();};
-const dl=id=>lockedCls()?(G.lv[id].u?eod(G.lv[id].u+CFG.DNI_NA_LEVEL*DAY):Infinity):T(CFG.TERMIN[id]);
+const dl=id=>lockedCls()?(unlockAt(id)<Infinity?eod(unlockAt(id)+CFG.DNI_NA_LEVEL*DAY):Infinity):T(CFG.TERMIN[id]);
 const repEnd=id=>Math.max(T(CFG.OPRAVY_DO),dl(id)+14*DAY);
 const dayOf=t=>Math.max(0,Math.min(1023,Math.floor((t-EPOCH)/DAY)));
 const fmtD=t=>{const d=new Date(t);return d.getDate()+". "+(d.getMonth()+1)+". "+d.getFullYear();};
@@ -449,7 +472,7 @@ const gradePen=p=>{const s=PTS0-(p||0);return s>=9?1:s>=7?2:s>=5?3:s>=3?4:5;};
 
 function st(id){const s=G.lv[id];if(isLocked(id))return"locked";if(s.at)return s.req?"fixed":"done";if(now()>repEnd(id))return"lost";if(s.req)return"repair";if(now()>dl(id))return"debt";return"open";}
 const STL={locked:"Zamčeno",open:"Otevřeno",done:"Hotovo",fixed:"Napraveno",debt:"Dluh",repair:"Opravná mise",lost:"Propadlo"};
-function grade(id){const s=G.lv[id];if(s.at)return s.grade;return st(id)==="lost"?5:0;}
+function grade(id){const s=G.lv[id];if(s.at)return s.grade;return st(id)==="lost"&&!bonusCls()?5:0;}
 const good=()=>CFG.ZNAMKUJE.filter(l=>{const g=grade(l);return g>0&&g<4;}).length;
 const stars=()=>LV.reduce((n,l)=>n+(G.lv[l].at?10:0),0)+Object.values(G.side).reduce((n,s)=>n+(s.d||s.s?5:0),0)+Math.min(10,(G.fb||0)*2);
 
@@ -474,19 +497,24 @@ function dec(code,e,salt){const s=String(code).toUpperCase().replace(/[^A-Z0-9]/
   const k=ks(e,a.length,salt);for(let i=0;i<a.length;i++)a[i]^=k[i];let mac=0;
   for(const c of s.slice(-4)){const v=AL.indexOf(c);if(v<0)return null;mac=(mac<<5)|v;}
   if(((fnv(e+"|"+salt+"|"+a.join("")+"|"+CFG.SIGN)&0xFFFFF)>>>0)!==(mac>>>0))return null;return a;}
-function makeSave(){const a=[];bp(a,7,3);bp(a,Math.max(0,CFG.TRIDY.indexOf(G.cls)),4);bp(a,Math.min(15,G.fb||0),4);
+function makeSave(){const a=[];bp(a,6,3);bp(a,Math.max(0,CFG.TRIDY.indexOf(G.cls)),4);bp(a,Math.min(15,G.fb||0),4);
   LV.forEach(l=>{const s=G.lv[l];bp(a,PH.indexOf(s.ph),3);bp(a,s.lab,2);bp(a,s.step,2);bp(a,s.pen,4);bp(a,s.hints,3);bp(a,s.hexOk?1:0,1);bp(a,s.skip?1:0,1);
     bp(a,s.grade,3);bp(a,s.prev,3);bp(a,s.at?dayOf(s.at)+1:0,10);bp(a,s.late,1);bp(a,s.req?1:0,1);bp(a,s.u?dayOf(s.u)+1:0,10);bp(a,s.rate,3);bp(a,s.diff,2);bp(a,s.sent,1);bp(a,Math.min(7,s.tries),3);});
   SIDES.forEach(x=>{const d=G.side[x.id]||{};bp(a,d.o?1:0,1);bp(a,d.s?1:0,1);bp(a,d.d?1:0,1);});
+  const c=claimOf();LV.forEach(l=>bp(a,c.lv[l]?1:0,1));SIDES.forEach(x=>bp(a,c.side[x.id]?1:0,1));
   return enc(a,G.email,"save");}
 function readSave(code,e){const a=dec(code,e,"save");if(!a)return null;let p=0;const t=w=>{const v=bt(a,p,w);p+=w;return v;};
-  if(t(3)!==7)return null;const d={cls:t(4),fb:t(4),lv:{},side:{}};
-  LV.forEach(l=>{const s=newLv();s.ph=PH[t(3)]||"home";s.lab=t(2);s.step=t(2);s.pen=t(4);s.hints=t(3);s.hexOk=t(1);s.skip=t(1);s.grade=t(3);s.prev=t(3);
+  const ver=t(3);if(ver!==7&&ver!==6)return null;const d={cls:t(4),fb:t(4),lv:{},side:{}};
+  (ver===7?LV0:LV).forEach(l=>{const s=newLv();s.ph=PH[t(3)]||"home";s.lab=t(2);s.step=t(2);s.pen=t(4);s.hints=t(3);s.hexOk=t(1);s.skip=t(1);s.grade=t(3);s.prev=t(3);
     const at=t(10);s.at=at?EPOCH+(at-1)*DAY+DAY/2:0;s.late=t(1);s.req=t(1)?(s.at||Date.now()):0;const uu=t(10);s.u=uu?EPOCH+(uu-1)*DAY+DAY/2:0;s.rate=t(3);s.diff=t(2);s.sent=t(1);s.tries=t(3);
     for(let i=0;i<s.step;i++)s.qd[i]=1;if(s.hexOk)s.hexRes={file:"-",name:"obnoveno z kódu",R:[{t:"Program už byl zkontrolován",ok:true}]};d.lv[l]=s;});
-  SIDES.forEach(x=>{const o=t(1),s=t(1),dd=t(1);if(o||s||dd)d.side[x.id]={o,s,d:dd};});return d;}
+  SIDES.forEach(x=>{const o=t(1),s=t(1),dd=t(1);if(o||s||dd)d.side[x.id]={o,s,d:dd};});d.claim={lv:{},side:{},last:""};if(ver===6&&p+LV.length+SIDES.length<=a.length){LV.forEach(l=>{if(t(1))d.claim.lv[l]=1;});SIDES.forEach(x=>{if(t(1))d.claim.side[x.id]=1;});}
+  return d;}
 function subCode(id){const s=G.lv[id],a=[];bp(a,LV.indexOf(id),3);bp(a,s.grade,3);bp(a,s.pen,5);bp(a,s.hints,4);bp(a,s.late,1);bp(a,s.req?1:0,1);bp(a,s.skip?1:0,1);bp(a,Math.min(31,s.tries),5);bp(a,dayOf(s.at),10);bp(a,s.rate,3);
   return enc(a,G.email,"odevzdani");}
+function rewardCode(lvs,sides){const a=[];bp(a,1,2);LV.forEach(l=>bp(a,lvs.includes(l)?1:0,1));bp(a,SIDES.length,3);SIDES.forEach(x=>bp(a,sides.includes(x.id)?1:0,1));bp(a,dayOf(now()),10);return enc(a,G.email,"odmena");}
+function readReward(code,e){const a=dec(code,e,"odmena");if(!a)return null;let p=0;const t=w=>{const v=bt(a,p,w);p+=w;return v;};if(t(2)!==1)return null;
+  const lv=LV.filter(()=>t(1)),ns=t(3),side=[];for(let i=0;i<ns;i++){if(t(1)&&SIDES[i])side.push(SIDES[i].id);}return {lv,side,day:EPOCH+t(10)*DAY};}
 function readSub(code,e){const a=dec(code,e,"odevzdani");if(!a)return null;let p=0;const t=w=>{const v=bt(a,p,w);p+=w;return v;};
   return {lv:LV[t(3)],grade:t(3),pen:t(5),hints:t(4),late:t(1),req:t(1),skip:t(1),tries:t(5),day:EPOCH+t(10)*DAY,rate:t(3)};}
 
@@ -500,7 +528,17 @@ function mountKNP(){RIGHT="task:l3";
   $("#right").innerHTML=`<div class="demo">${boardSVG()}<div class="lucky">Zatřes deskou: kámen, nůžky, nebo papír</div><div class="cap" aria-live="polite"><div><b>Klikni na desku = zatřesení</b><span id="capres">Ukázka výsledku, ne program</span></div></div></div>`;
   let busy=false;$("#board").addEventListener("click",async()=>{if(busy)return;busy=true;jiggle();for(let i=0;i<5;i++){show(["rock","scis","paper"][i%3]);await sleep(110);}
     const r=1+Math.floor(Math.random()*3);show(["rock","scis","paper"][r-1]);capMsg("Hra = "+r+" → "+["kámen","nůžky","papír"][r-1]);busy=false;});show("heart");}
+/* animace na desce: frames = ikony, cykly = počet kol (Infinity = pořád) */
+function anim(key,frames,cykly,ms,onKolo,onKonec){clearInterval(SW);let i=0,kolo=0;show(frames[0]);if(onKolo)onKolo(1);
+  SW=setInterval(()=>{if(!$("#board")||RIGHT!==key){clearInterval(SW);SW=null;return;}i++;
+    if(i>=frames.length){i=0;kolo++;if(kolo>=cykly){clearInterval(SW);SW=null;if(onKonec)onKonec();return;}if(onKolo)onKolo(kolo+1);}
+    show(frames[i]);},ms);}
+const stopAnim=()=>{clearInterval(SW);SW=null;};
+function mountMajak(key,cap){labBoard(key,vbox("kolo",0),()=>{if(SW){stopAnim();capMsg("Zastaveno");}else{anim(key,["diamond","smalldiamond"],Infinity,600,k=>{$("#vv").textContent=k;capMsg("opakuj stále · kolo "+k);});}},cap||"Klikni = zapnout / vypnout maják");show("diamond");}
+function mountTanec(key,n,cap){let busy=false;labBoard(key,vbox("kolo",0),p=>{if(p!=="A")return capMsg("Tanec spustí tlačítko A");if(busy)return;busy=true;
+    anim(key,["aw","ae"],n,500,k=>{$("#vv").textContent=k;capMsg("opakuj "+n+" krát · kolo "+k);},()=>{show("happy");capMsg("Konec cyklu → veselý smajlík");busy=false;});},cap||"Zmáčkni A = tanec");show("off");}
 function mountFor(id){const key="task:"+id;if(RIGHT===key&&$("#board"))return;
+  if(id==="c1")return mountMajak(key);if(id==="c2")return mountTanec(key,3);
   if(id==="l5"){mountBoard("lesson");RIGHT=key;}else if(id==="l6"){mountBoard("laska");RIGHT=key;}else if(id==="l4")mountKNP();
   else if(id==="l1"){let v=0;labBoard(key,vbox("počet",0),p=>{if(p==="A")v++;else if(p==="B")v=0;else return;$("#vv").textContent=v;show("n"+Math.min(9,v));capMsg("počet = "+v);},"Ukázka: A = +1, B = vynuluj");show("n0");}
   else if(id==="l2"){let v=0,on=false;labBoard(key,vbox("čas",0),p=>{if(p==="B"){v=0;$("#vv").textContent=0;show("n0");capMsg("B → čas = 0");return;}on=!on;capMsg(on?"Běží… (B vynuluje)":"Zastaveno");},"Ukázka: klikni = start/stop, B = vynuluj");show("n0");
@@ -519,6 +557,38 @@ const LAB={n:0,key:""};
 function labTick(){LAB.n++;const need=LAB.need||1;const m=$("#labneed");if(m){m.textContent=LAB.n>=need?"✓ Vyzkoušeno. Teď odpověz na otázku.":"Vyzkoušej to ještě "+(need-LAB.n)+"×";m.classList.toggle("okk",LAB.n>=need);}
   if(LAB.n===need){$$("[data-lq]").forEach(b=>{if(!b.classList.contains("bad"))b.disabled=false;});}}
 const LABS={
+ c1:[
+  {t:"opakuj stále = pořád dokola",need:1,
+   html:()=>`<p class="cp">Maják má blikat celou noc. Na to je blok <b>opakuj stále</b>. Co je uvnitř, dělá micro:bit <b>pořád dokola</b>, dokud ho nevypneš.</p>${ws(forever([icon("diamond"),icon("smalldiamond")]))}
+    <div class="row"><button class="btn go sm" id="run">▶ Spustit</button><button class="btn ghost sm" id="stp">⏸ Zastavit</button></div>
+    <p class="cp" id="labneed2" style="color:var(--soft)">Nech maják bliknout aspoň 3×.</p>`,
+   mount:()=>{const key="lab";labBoard(key,vbox("kolo",0),()=>capMsg("Ovládej maják tlačítky vlevo"),"opakuj stále");show("diamond");let done=false;
+     $("#run").onclick=()=>{if(SW)return;anim(key,["diamond","smalldiamond"],Infinity,600,k=>{$("#vv").textContent=k;capMsg("kolo "+k+" · a znovu a znovu…");if(k===4&&!done){done=true;const m=$("#labneed2");if(m)m.textContent="✓ Bliká to pořád dokola.";labTick();}});};
+     $("#stp").onclick=()=>{stopAnim();capMsg("Zastaveno. Skutečný maják by blikal dál.");};},
+   q:{q:"Kolikrát maják blikne?",o:["Jednou","Třikrát","Pořád dokola, dokud je micro:bit zapnutý"],a:2,
+      why:["Jednou by to bylo v bloku při startu. opakuj stále se nezastaví.","Číslo tu nikde není. opakuj stále nemá konec.",""],
+      e:"Přesně. opakuj stále je cyklus, který nikdy neskončí."}},
+  {t:"Jednou, nebo pořád?",need:2,
+   html:()=>`<p class="cp">Porovnej dva programy. Vlevo jsou ikony v bloku <b>při startu</b>, vpravo v <b>opakuj stále</b>.</p>${ws(onStart([icon("diamond"),icon("smalldiamond")]),forever([icon("diamond"),icon("smalldiamond")]))}
+    <div class="row"><button class="btn ghost sm" id="r1">▶ při startu</button><button class="btn ghost sm" id="r2">▶ opakuj stále</button></div>`,
+   mount:()=>{const key="lab";labBoard(key,vbox("kolo",0),()=>capMsg("Spusť jeden z programů vlevo"),"Vyzkoušej oba");show("off");const seen={};
+     const go=(w)=>{anim(key,["diamond","smalldiamond"],w==="s"?1:Infinity,600,k=>{$("#vv").textContent=k;capMsg(w==="s"?"při startu: proběhne jen jednou":"opakuj stále: kolo "+k);},()=>{show("off");capMsg("Hotovo. Při startu proběhl jen jednou a maják zhasl.");});if(!seen[w]){seen[w]=1;labTick();}};
+     $("#r1").onclick=()=>go("s");$("#r2").onclick=()=>go("f");},
+   q:{q:"Maják má svítit celou noc. Který blok použiješ?",o:["při startu","opakuj stále"],a:1,why:["při startu proběhne jen jednou, hned po zapnutí. Pak by maják zhasl.",""],e:"Ano. opakuj stále běží pořád."}}
+ ],
+ c2:[
+  {t:"opakuj … krát",need:2,
+   html:()=>`<p class="cp">Robot nemá tančit pořád, jen <b>třikrát</b>. Na to je blok <b>opakuj 3 krát</b>. Až skončí, program pokračuje blokem pod ním.</p>${ws(onBtn("A",[rep(3,[arrow("aw"),arrow("ae")]),icon("happy")]))}<p class="cp">👉 Vpravo zmáčkni <b>A</b> a počítej kola.</p>`,
+   mount:()=>{const key="lab";let busy=false;labBoard(key,vbox("kolo",0),p=>{if(p!=="A")return capMsg("Teď funguje jen tlačítko A");if(busy)return;busy=true;
+     anim(key,["aw","ae"],3,500,k=>{$("#vv").textContent=k;capMsg("kolo "+k+" ze 3");},()=>{show("happy");capMsg("3 kola hotová → pokračuje se pod cyklem: smajlík");busy=false;labTick();});},"A = tanec");show("off");},
+   q:{q:"Kolikrát se ukáže šipka vlevo?",o:["1","3","6"],a:1,why:["Šipka je uvnitř cyklu, takže se opakuje.","","6 je šipek dohromady (vlevo i vpravo). Šipka vlevo je jen jednou v každém kole."],e:"Ano. Uvnitř opakuj 3 krát je jednou, takže 3×."}},
+  {t:"Kolik kol?",need:2,
+   html:()=>`<p class="cp">Číslo v bloku <b>opakuj</b> můžeš změnit. Vyzkoušej 2 a 5 kol.</p>
+    <div class="row"><button class="btn ghost sm" data-k="2">opakuj 2 krát</button><button class="btn ghost sm" data-k="5">opakuj 5 krát</button></div>`,
+   mount:()=>{const key="lab";labBoard(key,vbox("kolo",0),()=>capMsg("Klikni na blok vlevo"),"Vyzkoušej oba");show("off");const seen={};let busy=false;
+     $$("[data-k]").forEach(b=>b.onclick=()=>{if(busy)return;busy=true;const n=+b.dataset.k;anim(key,["aw","ae"],n,450,k=>{$("#vv").textContent=k;capMsg("opakuj "+n+" krát · kolo "+k);},()=>{show("happy");capMsg(n+" kol a konec");busy=false;if(!seen[n]){seen[n]=1;labTick();}});});},
+   q:{q:"Robot má udělat 4 kola tance a pak se usmát. Co použiješ?",o:["opakuj stále","opakuj 4 krát"],a:1,why:["opakuj stále nikdy neskončí, takže by se robot nikdy neusmál.",""],e:"Přesně. opakuj 4 krát skončí a pak přijde smajlík."}}
+ ],
  l1:[
   {t:"Proměnná je krabička",need:4,
    html:()=>`<p class="cp">Proměnná si <b>pamatuje číslo</b>. Je to krabička se jménem, třeba <b>počet</b>. Bloky do ní číslo dávají nebo ho mění:</p>${ws(onBtn("A",[chg("počet",1),num("počet")]),onBtn("B",[setN("počet",0),num("počet")]))}<p class="cp">👉 Vpravo mačkej <b>A</b> a <b>B</b> a sleduj krabičku.</p>`,
@@ -624,6 +694,14 @@ const TEPL=(op,n)=>["teplota (°C)",{dd:op},{n}];
 const numT=()=>({c:"basic",p:["ukaž číslo",{math:["teplota (°C)"]}]});
 const UP="V MakeCode klikni na 💾 vedle názvu projektu. Stáhne se soubor .hex.";
 const STEPS={
+ c1:()=>[
+   {t:"Maják na Písáku",pre:`<p class="cp">Postav maják, který <b>pořád dokola</b> střídá velký a malý diamant.</p>`,q:{q:"Kam dáš ikony, aby maják blikal celou noc?",o:["Do při startu","Do opakuj stále"],a:1,e:"Do opakuj stále. Při startu by bliknul jen jednou."},
+    sil:()=>[forever([icon("diamond"),icon("smalldiamond")])]},
+   {t:"Odevzdání",upload:"majak",h:[UP,"opakuj stále i ukaž ikonu najdeš v kategorii Základní."]}],
+ c2:()=>[
+   {t:"Tanec na tlačítko A",pre:`<p class="cp">Na tlačítko <b>A</b> robot <b>třikrát</b> ukáže šipku vlevo a vpravo. Pak se usměje.</p>`,q:{q:"Kam patří veselý smajlík?",o:["Dovnitř opakuj 3 krát","Pod opakuj 3 krát"],a:1,e:"Pod cyklus. Uvnitř by se usmál v každém kole."},
+    sil:()=>[onBtn("A",[rep(3,[arrow("aw"),arrow("ae")]),icon("happy")])]},
+   {t:"Odevzdání",upload:"tanec",h:[UP,"opakuj … krát je v kategorii Cykly. ukaž šipku najdeš v Základní pod … více."]}],
  l1:()=>[
    {t:"Počítadlo návštěv",pre:`<p class="cp">Knihovna chce počítat návštěvníky. Každé zmáčknutí <b>A</b> přičte 1 a ukáže počet. <b>B</b> počítadlo vynuluje.</p>`,q:{q:"Který blok patří pod tlačítko B?",o:["změň počet o 1","nastav počet na 0"],a:1,e:"nastav na 0. Krabičku vysype."},
     sil:()=>[onStart([setN("počet",0)]),onBtn("A",[chg("počet",1),num("počet")]),onBtn("B",[setN("počet",0),num("počet")])]},
@@ -652,6 +730,14 @@ const STEPS={
    {t:"Odevzdání",upload:"laska",h:[UP,"Každá větev potřebuje svůj obrázek a za ním čekej 2000."]}];}
 };
 const RSTEPS={
+ c1:()=>[
+   {t:"Maják, který zhasíná",pre:`<p class="cp">Maják po každém bliknutí na <b>1 sekundu zhasne</b>: velký diamant, malý diamant, vymaž obrazovku, čekej 1000 ms. A pořád dokola.</p>`,q:{q:"Kolik ms je 1 sekunda?",o:["100","1000"],a:1,e:"1000 ms = 1 sekunda."},
+    sil:()=>[forever([icon("diamond"),icon("smalldiamond"),clear(),pause(1000)])]},
+   {t:"Odevzdání",upload:"majak2",h:[UP,"vymaž obrazovku najdeš v Základní pod … více."]}],
+ c2:()=>[
+   {t:"Robot nahoru a dolů",pre:`<p class="cp">Na tlačítko <b>B</b> robot <b>4×</b> ukáže šipku nahoru a dolů. Pak ukáže srdce.</p>`,q:{q:"Které číslo napíšeš do opakuj?",o:["3","4","8"],a:1,e:"4. Jedno kolo = nahoru a dolů."},
+    sil:()=>[onBtn("B",[rep(4,[arrow("an"),arrow("as")]),icon("heart")])]},
+   {t:"Odevzdání",upload:"tanec2",h:[UP,"Pozor, tentokrát tlačítko B."]}],
  l1:()=>[
    {t:"Počítadlo tam i zpět",pre:`<p class="cp">Počítadlo, které umí i <b>odečítat</b>: A přičte 1, B odečte 1. Když někdo odejde, počet se sníží.</p>`,q:{q:"Jak odečteš 1?",o:["nastav počet na −1","změň počet o −1"],a:1,e:"změň o −1. Nastav by tam dalo −1 natvrdo."},
     sil:()=>[onStart([setN("počet",0)]),onBtn("A",[chg("počet",1),num("počet")]),onBtn("B",[chg("počet",-1),num("počet")])]},
@@ -678,7 +764,7 @@ const RSTEPS={
    {t:"Odevzdání",upload:"laska2",h:[UP,"Porovnání ≥ najdeš v Logice."]}]
 };
 const stepsOf=id=>(G.lv[id].req?RSTEPS:STEPS)[id]();
-const kindOf=id=>({l1:"pocitadlo",l2:"stopky",l3:"teplomer",l4:"knp",l5:"kostka",l6:"laska"})[id]+(G.lv[id].req?"2":"");
+const kindOf=id=>({c1:"majak",c2:"tanec",l1:"pocitadlo",l2:"stopky",l3:"teplomer",l4:"knp",l5:"kostka",l6:"laska"})[id]+(G.lv[id].req?"2":"");
 
 function stepper(id){
   const S=G.lv[id],C=stepsOf(id),k=Math.min(S.step,C.length-1),c=C[k],u=S.used[k]||0,qd=S.qd[k]||!c.q;let body=c.pre||"";
@@ -723,6 +809,23 @@ function checkProgram(kind,ts){
         bA=has(/input\.onButtonPressed\(\s*Button\.A\b/),bB=has(/input\.onButtonPressed\(\s*Button\.B\b/),
         pics=(X.match(/basic\.show(Leds|Icon)\(/g)||[]).length,elseB=/\}\s*else\s*\{/.test(X),knpLike=!!rv(1,3),
         sn=v=>!!v&&new RegExp("showNumber\\(\\s*"+v+"\\s*\\)").test(X);
+  const feBody=(X.match(/basic\.forever\(\s*function\s*\(\)\s*\{([^}]*)\}/)||[])[1]||"";
+  const loopM=X.match(/for\s*\(\s*let\s+(\w+)\s*=\s*0\s*;\s*\w+\s*<\s*(\d+)\s*;[^)]*\)\s*\{([^}]*)\}/),loopN=loopM?+loopM[2]:0,loopBody=loopM?loopM[3]:"";
+  const after=loopM?X.slice(X.indexOf(loopM[0])+loopM[0].length):"";
+  if(kind==="majak"||kind==="majak2"){const n=(feBody.match(/basic\.showIcon\(/g)||[]).length;
+    ok("Opakuj stále",fe,"Chybí opakuj stále (Základní). Bez něj maják blikne jen jednou.");
+    ok("Dvě ikony v opakuj stále",n>=2,!fe?"Nejdřív přidej opakuj stále.":n===1?"V opakuj stále máš jen jednu ikonu. Maják potřebuje dvě, aby se střídaly.":"Ikony musí být uvnitř opakuj stále, ne v při startu.");
+    ok("Velký a malý diamant",/IconNames\.Diamond\b/.test(feBody)&&/IconNames\.SmallDiamond/.test(feBody),"Použij ikony velký diamant a malý diamant.");
+    if(kind==="majak2"){ok("Maják zhasne",/basic\.clearScreen\(/.test(feBody),"Chybí vymaž obrazovku (Základní → … více).");
+      ok("Na 1 sekundu",/basic\.pause\(\s*1000\s*\)/.test(feBody),"Chybí čekej (ms) 1000.");}
+    return R;}
+  if(kind==="tanec"||kind==="tanec2"){const btn=kind==="tanec"?bA:bB,N=kind==="tanec"?3:4,d1=kind==="tanec"?"West":"North",d2=kind==="tanec"?"East":"South",
+      w1=kind==="tanec"?"vlevo":"nahoru",w2=kind==="tanec"?"vpravo":"dolů",fin=kind==="tanec"?"Happy":"Heart",finN=kind==="tanec"?"veselý smajlík":"srdce";
+    ok("Spustí tlačítko "+(kind==="tanec"?"A":"B"),btn,"Chybí blok při stisknutí tlačítka "+(kind==="tanec"?"A":"B")+" (Vstup).");
+    ok("opakuj "+N+" krát",loopN===N,!loopM?"Chybí blok opakuj … krát (Cykly).":"V bloku opakuj máš "+loopN+". Má tam být "+N+".");
+    ok("Šipka "+w1+" a "+w2+" v cyklu",new RegExp("ArrowNames\\."+d1).test(loopBody)&&new RegExp("ArrowNames\\."+d2).test(loopBody),!loopM?"Nejdřív přidej opakuj.":"Uvnitř opakuj chybí ukaž šipku "+w1+" a ukaž šipku "+w2+".");
+    ok("Po tanci "+finN,new RegExp("IconNames\\."+fin+"\\b").test(after),new RegExp("IconNames\\."+fin+"\\b").test(loopBody)?finN[0].toUpperCase()+finN.slice(1)+" máš uvnitř cyklu. Dej ho pod opakuj.":"Pod opakuj chybí ukaž ikonu "+finN+".");
+    return R;}
   if(kind==="kostka"||kind==="kostka2"){const l=L(),v=rv(1,6);
     ok("Zatřesení spustí hod",shake,"Chybí blok při pohybu zatřesení (Vstup). Bez něj kostka nikdy nehodí.");
     ok("Náhodné číslo od 1 do 6 v proměnné",!!v,knpLike?"Tohle vypadá jako Kámen, nůžky, papír (1 až 3). Kostka potřebuje 1 až 6.":"Chybí nastav Kostka na náhodné číslo od 1 do 6."+rmsg);
@@ -807,10 +910,10 @@ const left=h=>{$("#left").innerHTML=h;};
 function render(){drawPath();const v=G.view;clearInterval(SW);SW=null;
   if(v.t==="map")return mapView();if(v.t==="side")return sideView(v.id);if(v.t==="goal")return goalView();return levelView(v.id);}
 function drawPath(){
-  const stops=[{id:"start",icon:"🏫",name:"Start",sub:"přehled"},...LV.map(l=>({id:l,icon:ICO[l],name:NAME[l],sub:PLACE[l]})),{id:"goal",icon:"🏆",name:"Jednička",sub:good()+" z "+CFG.DOBRYCH}];
+  const stops=[{id:"start",icon:"🏫",name:"Start",sub:"přehled"},...PATH().map(l=>({id:l,icon:ICO[l],name:NAME[l],sub:PLACE[l]})),bonusCls()?{id:"goal",icon:"🏅",name:"Odměny",sub:rewardable().length?rewardable().length+" k výběru":bonusOnes()+"×"}:{id:"goal",icon:"🏆",name:"Jednička",sub:good()+" z "+CFG.DOBRYCH}];
   $("#track").innerHTML=stops.map(s=>{let cls="",ic=s.icon,sub=s.sub;
-    if(LV.includes(s.id)&&G.name){const k=st(s.id);cls=k==="locked"?"locked":k==="done"||k==="fixed"?"done":k==="debt"||k==="lost"?"debt":k==="repair"?"repair":"now";if(k==="locked")ic="🔒";if(cls==="done")ic="✓";if(cls==="debt")ic="⏳";sub=STL[k]+(k==="open"?" · "+remain(dl(s.id)-now()):k==="done"||k==="fixed"?" · známka "+grade(s.id):"");}
-    if(s.id==="goal"&&good()>=CFG.DOBRYCH){cls="done";}
+    if(PATH().includes(s.id)&&G.name){const k=st(s.id);cls=k==="locked"?"locked":k==="done"||k==="fixed"?"done":k==="debt"||k==="lost"?"debt":k==="repair"?"repair":"now";if(k==="locked"){ic="🔒";sub=unlockAt(s.id)<Infinity?"od "+fmtD(unlockAt(s.id)):"čeká na start";}if(cls==="done")ic="✓";if(cls==="debt")ic="⏳";if(k!=="locked")sub=STL[k]+(k==="open"?" · "+remain(dl(s.id)-now()):k==="done"||k==="fixed"?" · známka "+grade(s.id):"");}
+    if(s.id==="goal"&&(bonusCls()?bonusOnes()>0:good()>=CFG.DOBRYCH)){cls="done";}
     const sel=(G.view.t==="lv"&&G.view.id===s.id)||(G.view.t==="map"&&s.id==="start")||(G.view.t==="goal"&&s.id==="goal")?"sel":"";
     const chips=SIDES.filter(x=>x.at===s.id).map(x=>{const d=G.side[x.id]||{},ok=d.d||d.s;return `<button class="chip open ${ok?"done":""} ${G.view.t==="side"&&G.view.id===x.id?"sel":""}" data-side="${x.id}">${ok?"✓":x.icon} ${esc(x.name)}</button>`;}).join("");
     return `<div class="stop ${cls} ${sel}"><button class="node" data-stop="${s.id}" aria-label="${esc(s.name)}">${ic}</button><div class="lbl">${esc(s.name)}</div><div class="sub">${esc(sub)}</div>${chips?`<div class="chips">${chips}</div>`:""}</div>`;}).join("");
@@ -819,9 +922,11 @@ function drawPath(){
   $("#pts").textContent=stars();$("#who").textContent=G.name?(G.cls+" · "+G.name):"–";}
 
 function lvRow(id){const k=st(id),s=G.lv[id];
-  const info=k==="locked"?"Odemkne se heslem od pana učitele":k==="open"?"Termín "+fmtDT(dl(id))+" · zbývá <b>"+remain(dl(id)-now())+"</b>":k==="done"?"Hotovo "+fmtD(s.at)+" · známka <b>"+s.grade+"</b>"+(s.sent?"":" · <b style='color:var(--sun)'>ještě odeslat e-mailem!</b>"):k==="fixed"?"Napraveno "+fmtD(s.at)+" · známka <b>"+s.grade+"</b>"+(s.sent?"":" · <b style='color:var(--sun)'>ještě odeslat e-mailem!</b>"):k==="debt"?"Termín byl "+fmtD(dl(id))+". Napravit můžeš do "+fmtD(repEnd(id))+".":k==="repair"?"Opravná mise běží · nejlépe známka "+CFG.OPRAVA_MAX:"Termín i oprava vypršely · známka 5";
-  return `<button class="lvrow ${k}" data-go="${id}"><span class="e">${ICO[id]}</span><span class="t"><b>${LV.indexOf(id)+1}. ${esc(NAME[id])}${COUNTS(id)?" ⭐":""}</b><span>${info}</span></span><span class="statb ${k}">${STL[k]}</span></button>`;}
+  let info=k==="locked"?(lockedCls()?(unlockAt(id)<Infinity?"Otevře se "+fmtD(unlockAt(id)):"Otevře se, až pan učitel spustí tvou třídu"):"Odemkne se heslem od pana učitele"):k==="open"?"Termín "+fmtDT(dl(id))+" · zbývá <b>"+remain(dl(id)-now())+"</b>":k==="done"?"Hotovo "+fmtD(s.at)+" · známka <b>"+s.grade+"</b>"+(s.sent?"":" · <b style='color:var(--sun)'>ještě odeslat e-mailem!</b>"):k==="fixed"?"Napraveno "+fmtD(s.at)+" · známka <b>"+s.grade+"</b>"+(s.sent?"":" · <b style='color:var(--sun)'>ještě odeslat e-mailem!</b>"):k==="debt"?"Termín byl "+fmtD(dl(id))+". Napravit můžeš do "+fmtD(repEnd(id))+".":k==="repair"?"Opravná mise běží · nejlépe známka "+CFG.OPRAVA_MAX:"Termín i oprava vypršely · známka 5";
+  if(bonusCls()&&(k==="done"||k==="fixed")){info="Hotovo "+fmtD(s.at)+" · známka <b>"+s.grade+"</b>"+(claimOf().lv[id]?" · 🏅 odměna vybrána":isOne(id)&&now()<=dl(id)?" · <b style='color:var(--sun)'>🏅 odměnu si vyber do "+fmtD(dl(id))+"</b>":"");}
+  return `<button class="lvrow ${k}" data-go="${id}"><span class="e">${ICO[id]}</span><span class="t"><b>${pos(id)}. ${esc(NAME[id])}${!bonusCls()&&COUNTS(id)?" ⭐":""}</b><span>${info}</span></span><span class="statb ${k}">${STL[k]}</span></button>`;}
 function mapView(){
+  if(bonusCls())return mapViewB();
   left(`<div class="kicker">${esc(CFG.VERZE)}</div><h1 class="title" style="font-size:clamp(34px,4.6vw,54px)">Cesta Sadskou</h1>
    <p class="lead">Šest levelů pro micro:bit. Tři tě naučí, tři jsou projekty. <b>Učí tě hra</b>: vysvětlí, zkontroluje tvůj program a řekne, co opravit. <b>Termíny hlídáš ty</b>, nikdo ti je připomínat nebude.</p>
    <p class="cp" style="margin:6px 0 0"><b>Trénink</b> · levely 1–3 tě naučí, co budeš potřebovat</p>${LV.slice(0,3).map(lvRow).join("")}
@@ -829,11 +934,45 @@ function mapView(){
    <div class="memo"><div class="t"><b>🐞 Jsi tester</b><span>Tohle je zkušební verze. Najdeš chybu, něčemu nerozumíš, nebo máš nápad? Klikni nahoře na 🐞. Každá připomínka pomůže.</span></div></div>`);
   $$("[data-go]").forEach(b=>b.onclick=()=>{G.view={t:"lv",id:b.dataset.go};saveG();render();});
   goalRight();}
-function goalRight(){const g=good();RIGHT="goal";
+function mapViewB(){
+  left(`<div class="kicker">${esc(CFG.VERZE)}</div><h1 class="title" style="font-size:clamp(34px,4.6vw,54px)">Cesta Sadskou</h1>
+   <p class="lead">Tvoje učebnice programování micro:bitu.${lockedCls()?" <b>Každý týden se otevře další zastávka.</b>":""} Hra tě naučí, zkontroluje tvůj program a řekne, co opravit.</p>
+   <p class="cp" style="margin:6px 0 0"><b>🏅 Za jedničku</b> si můžeš vybrat <b>jedničku navíc</b> za dobrovolnou práci, za odbočky bonus. Odměnu si vyber nejpozději do termínu zastávky${lockedCls()?" (3 týdny od otevření)":""}.</p>
+   ${PATH().map(lvRow).join("")}
+   <div class="memo"><div class="t"><b>🐞 Jsi tester</b><span>Najdeš chybu, něčemu nerozumíš, nebo máš nápad? Klikni nahoře na 🐞. Každá připomínka pomůže.</span></div></div>`);
+  $$("[data-go]").forEach(b=>b.onclick=()=>{G.view={t:"lv",id:b.dataset.go};saveG();render();});
+  goalRight();}
+function goalRight(){if(bonusCls())return goalRightB();const g=good();RIGHT="goal";
   $("#right").innerHTML=`<div class="demo"><div class="big" style="font-size:80px">${g>=CFG.DOBRYCH?"🏆":"🎯"}</div>
    <div class="goalbar">${Array.from({length:CFG.DOBRYCH},(_,i)=>`<i class="${i<g?"on":""}"></i>`).join("")}</div>
    <div class="cap"><div><b>Jednička do žákovské</b><span>${g>=CFG.DOBRYCH?"Splněno! Ukaž to panu učiteli.":"Získej "+CFG.DOBRYCH+"× známku lepší než 4 (1, 2 nebo 3). Máš "+g+"."}</span></div></div></div>`;}
-function goalView(){const g=good();
+function goalRightB(){const r=rewardable().length,c=Object.keys(claimOf().lv).length;RIGHT="goal";
+  $("#right").innerHTML=`<div class="demo"><div class="big" style="font-size:80px">${r?"🎁":c?"🏅":"🎯"}</div>
+   <div class="cap"><div><b>${r?"Máš "+r+" odměn k výběru":"Vybrané jedničky navíc: "+c}</b><span>Za úkol dokončený včas na jedničku si vybereš jedničku navíc. Kód odměny pošleš panu učiteli e-mailem.</span></div></div></div>`;}
+function rewardView(){const R=rewardable(),X=expired(),c=claimOf(),got=[...PATH().filter(l=>c.lv[l]).map(l=>"Jednička navíc · "+NAME[l]),...SIDES.filter(x=>c.side[x.id]).map(x=>"Bonus za odbočku · "+x.name)];
+  left(`<div class="kicker">Odměny</div><h1 class="title" style="font-size:clamp(34px,4.6vw,54px)">Vyber si odměnu</h1>
+   <p class="lead">Za každý úkol dokončený <b>včas na jedničku</b> dostaneš <b>jedničku navíc</b>, za odbočky bonus. Odměnu si musíš vybrat <b>do termínu úkolu</b>${lockedCls()?" (3 týdny od otevření zastávky)":""}.</p>
+   ${R.length?`<div class="box2"><h3>🎁 Můžeš si vybrat</h3>${R.map((x,i)=>`<label class="ck y" style="cursor:pointer"><input type="checkbox" data-rw="${i}" checked> ${x.ico} ${esc(x.t)}${x.k==="lv"?` <span>vybrat do ${fmtD(dl(x.id))}</span>`:""}</label>`).join("")}
+    <div class="row"><button class="btn go" id="rwgo">🏅 Vytvořit kód odměny</button></div></div>`:`<p class="cp">Teď tu nic k výběru není. Dokonči úkol na jedničku a vrať se sem.</p>`}
+   ${c.last?`<div class="box2" id="rwsend"><h3>📧 Pošli kód odměny panu učiteli</h3>
+    <p>Bez e-mailu odměnu nedostaneš. Posílej ze své školní adresy <b>prijmeni.jmeno@${esc(CFG.DOMAIN)}</b> (bez háčků a čárek).</p>
+    <ol class="send-steps"><li>Otevři <b>outlook.office.com</b> a přihlas se školním účtem.</li>
+     <li>Nový e-mail na adresu <span class="code cpy">${esc(CFG.MAIL)}</span> <button class="btn ghost sm" id="cpMail">📋 Zkopírovat</button><br><small>⚠️ Pozor, je to jiná adresa, než školní adresa pana učitele.</small></li>
+     <li>Do e-mailu napiš kód odměny <span class="code cpy">${esc(c.last)}</span> <button class="btn ghost sm" id="cpCode">📋 Zkopírovat</button></li>
+     ${(c.lastLv||[]).length?`<li>Přilož soubory <b>.hex</b> z MakeCode ke každému úkolu: <b>${c.lastLv.map(l=>esc(NAME[l])).join(", ")}</b>. Pan učitel zkontroluje, že program funguje. Bez souboru odměnu nedostaneš.</li>`:""}
+     <li>Odešli.</li></ol>
+    <p class="cp" style="margin-top:12px">Máš poštovní aplikaci a jsi v ní přihlášený školním účtem?</p><div class="row"><button class="btn ghost" id="rwauto">📧 Odeslat automaticky</button></div></div>`:""}
+   ${got.length?`<div class="box2"><h3>✓ Už vybráno</h3>${got.map(t=>`<div class="ck y">✓ ${esc(t)}</div>`).join("")}</div>`:""}
+   ${X.length?`<div class="box2"><h3>⌛ Propadlo</h3>${X.map(l=>`<div class="ck n">○ ${esc(NAME[l])}<span>Odměnu šlo vybrat do ${fmtD(dl(l))}.</span></div>`).join("")}</div>`:""}`);
+  const g=$("#rwgo");if(g)g.onclick=()=>{const sel=R.filter((x,i)=>$(`[data-rw="${i}"]`).checked);if(!sel.length)return toast5("Zaškrtni aspoň jednu odměnu.");
+    const lvs=sel.filter(x=>x.k==="lv").map(x=>x.id),sides=sel.filter(x=>x.k==="side").map(x=>x.id);
+    dlgConfirm("Vytvořit kód odměny? Vybrané odměny už nepůjde vybrat znovu.",()=>{c.last=rewardCode(lvs,sides);c.lastLv=lvs;lvs.forEach(l=>c.lv[l]=1);sides.forEach(x=>c.side[x]=1);saveG();render();setTimeout(()=>{const b=$("#rwsend");if(b)b.scrollIntoView({behavior:"smooth"});},100);});};
+  if(c.last){const cp=(btn,txt)=>{if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>{btn.textContent="Zkopírováno ✓";},()=>prompt("Zkopíruj:",txt));else prompt("Zkopíruj:",txt);};
+    $("#cpMail").onclick=e=>cp(e.currentTarget,CFG.MAIL);$("#cpCode").onclick=e=>cp(e.currentTarget,c.last);
+    $("#rwauto").onclick=()=>mail("ODMĚNA | "+who(),"Kód odměny: "+c.last);}
+  goalRightB();}
+function goalView(){if(bonusCls())return rewardView();
+  const g=good();
   left(`<div class="kicker">Cíl testovací verze</div><h1 class="title" style="font-size:clamp(34px,4.6vw,54px)">Jednička do žákovské</h1>
    <p class="lead">Když z projektů 4, 5 a 6 dostaneš známku <b>1, 2 nebo 3</b>, pan učitel ti zapíše <b>jedničku</b>.</p>
    ${CFG.ZNAMKUJE.map(l=>{const x=grade(l);return `<div class="ck ${x&&x<4?"y":"n"}">${x&&x<4?"✓":"○"} ${esc(NAME[l])}: ${x?"známka "+x:"zatím nic"}</div>`;}).join("")}
@@ -843,7 +982,7 @@ function goalView(){const g=good();
 
 function levelView(id){const s=G.lv[id],k=st(id);
   if(k==="locked")return lockView(id);
-  if(k==="lost"){bigRight("⌛","Propadlo",fmtD(repEnd(id)));return left(`<div class="kicker">${esc(NAME[id])}</div><h1 class="title" style="font-size:clamp(34px,4.6vw,54px)">Propadlo</h1><p class="lead">Termín i čas na nápravu vypršely. Známka <b>5</b>.</p>`);}
+  if(k==="lost"){bigRight("⌛","Propadlo",fmtD(repEnd(id)));return left(`<div class="kicker">${esc(NAME[id])}</div><h1 class="title" style="font-size:clamp(34px,4.6vw,54px)">Propadlo</h1><p class="lead">Termín i čas na nápravu vypršely.${bonusCls()?"":" Známka <b>5</b>."}</p>`);}
   if(k==="debt")return debtView(id);
   if(s.at&&s.ph==="done")return doneView(id);
   if(s.ph==="lab")return labView(id);
@@ -851,27 +990,33 @@ function levelView(id){const s=G.lv[id],k=st(id);
   if(s.ph==="steps")return stepper(id);
   if(s.ph==="rate")return rateView(id);
   homeView(id);}
-function lockView(id){bigRight("🔒","Zamčeno","Heslo dostaneš od pana učitele");
-  left(`<div class="kicker">${LV.indexOf(id)+1}. level · ${esc(PLACE[id])}</div><h1 class="title" style="font-size:clamp(34px,4.6vw,56px)">${esc(NAME[id])}</h1>
+function lockView(id){if(lockedCls()){const u=unlockAt(id);bigRight("🔒","Zamčeno",u<Infinity?"Otevře se "+fmtD(u):"Čeká na start třídy");
+  return left(`<div class="kicker">${pos(id)}. zastávka · ${esc(PLACE[id])}</div><h1 class="title" style="font-size:clamp(34px,4.6vw,56px)">${esc(NAME[id])}</h1>
+   <p class="lead">${u<Infinity?"Tahle zastávka se otevře <b>"+fmtD(u)+"</b>. Každý týden přibude jedna nová.":"Pan učitel tvou třídu ještě nespustil. Jakmile to udělá, otevře se první zastávka a pak každý týden další."}</p>
+   <p class="tiny">Po otevření máš na zastávku ${CFG.DNI_NA_LEVEL} dní.</p>`);}
+  bigRight("🔒","Zamčeno","Heslo dostaneš od pana učitele");
+  left(`<div class="kicker">${pos(id)}. level · ${esc(PLACE[id])}</div><h1 class="title" style="font-size:clamp(34px,4.6vw,56px)">${esc(NAME[id])}</h1>
    <p class="lead">Level je zamčený. Heslo ti řekne pan učitel v hodině nebo ti přijde e-mailem.</p>
    <label class="l" for="hs">Heslo</label><input class="txt" id="hs" autocomplete="off" style="text-transform:uppercase" placeholder="HESLO">
    <p id="hm" class="warn2" style="margin:0"></p><div class="row"><button class="btn go" id="hgo">🔓 Odemknout</button></div>
    <p class="tiny">Po odemknutí máš na level ${CFG.DNI_NA_LEVEL} dní.</p>`);
   const go=()=>{if(pw($("#hs").value)===CFG.HESLA[id]){G.lv[id].u=now();saveG();toast5("Odemčeno! Termín: "+fmtD(dl(id)));render();}else $("#hm").textContent="Tohle heslo nesedí.";};
   $("#hgo").onclick=go;$("#hs").onkeydown=e=>{if(e.key==="Enter")go();};}
-function homeView(id){const s=G.lv[id],n=LV.indexOf(id)+1,l=L(),rep=!!s.req,labDone=s.lab>=LABS[id].length;
-  const story={l1:`Knihovna chce vědět, kolik lidí přišlo. Naučíš se <b>proměnnou</b>: krabičku, která si pamatuje číslo.`,
+function homeView(id){const s=G.lv[id],n=pos(id),l=L(),rep=!!s.req,labDone=s.lab>=LABS[id].length;
+  const story={c1:`Na Písáku se večer vracejí loďky a chybí jim světlo. Postavíš <b>maják</b>, který bliká pořád dokola. Naučíš se blok <b>opakuj stále</b>.`,
+    c2:`V Sokolovně je besídka a robot má předvést tanec. Na tlačítko <b>A</b> zatančí přesně třikrát a pak se usměje. Naučíš se blok <b>opakuj … krát</b>.`,
+    l1:`Knihovna chce vědět, kolik lidí přišlo. Naučíš se <b>proměnnou</b>: krabičku, která si pamatuje číslo.`,
     l2:`Na hřišti se běhá závod a chybí stopky. Naučíš se <b>časovač</b>: opakuj stále a každou sekundu +1.`,
     l3:`Skleník potřebuje hlídače teploty. Naučíš se, jak se program <b>rozhoduje</b>: když … tak … jinak.`,
     l4:`Družina pořádá turnaj. Zatřeseš micro:bitem a ukáže <b>kámen, nůžky, nebo papír</b>. Spojíš všechno z levelů 1 až 3.`,
     l5:`Deskový klub potřebuje kostku. Zatřeseš micro:bitem a ukáže číslo od <b>1 do 6</b>. Na tvé šťastné číslo <b>${l}</b> svítí smajlík.`,
     l6:`Na pouti chybí atrakce. Dva lidé se chytnou za ruce, jeden drží <b>pin 0</b>, druhý <b>GND</b>, a láskoměr ukáže srdce od prázdného po plné.`}[id];
   const dlv=dl(id);
-  left(`<div class="kicker">${n}. level · ${esc(PLACE[id])}</div><h1 class="title" style="font-size:clamp(34px,4.6vw,56px)">${esc(rep?RNAME[id]:NAME[id])}</h1>
+  left(`<div class="kicker">${n}. ${lockedCls()?"zastávka":"level"} · ${esc(PLACE[id])}</div><h1 class="title" style="font-size:clamp(34px,4.6vw,56px)">${esc(rep?RNAME[id]:NAME[id])}</h1>
    <p class="lead">${rep?"Opravná mise. Je trochu jiná než původní úkol, aby se nedala jen zkopírovat.":story}</p>
    <div class="dlbox ${rep?"rep":""}">${rep?`⏳ Oprava do <b>${fmtDT(repEnd(id))}</b> · nejlepší známka <b>${CFG.OPRAVA_MAX}</b>`:`⏰ Termín: <b>${fmtDT(dlv)}</b> · zbývá <b>${remain(dlv-now())}</b>`}</div>
-   <div class="flow"><span class="${labDone?"ok":""}">1 · Laboratoř${labDone?" ✓":""}</span><span>2 · Úkol v MakeCode</span><span>3 · Odevzdání e-mailem</span></div>
-   <span class="tag ${COUNTS(id)?"must":"vol"}">${COUNTS(id)?"Počítá se do jedničky":"Tréninkový level · známka se nezapisuje"}</span> <span class="tag must">10 bodů · nápověda −1 až −3 · laboratoř zdarma</span>
+   <div class="flow"><span class="${labDone?"ok":""}">1 · Laboratoř${labDone?" ✓":""}</span><span>2 · Úkol v MakeCode</span><span>3 · ${bonusCls()?"Odměna za jedničku":"Odevzdání e-mailem"}</span></div>
+   <span class="tag ${bonusCls()||COUNTS(id)?"must":"vol"}">${bonusCls()?"🏅 Jednička = jednička navíc":COUNTS(id)?"Počítá se do jedničky":"Tréninkový level · známka se nezapisuje"}</span> <span class="tag must">10 bodů · nápověda −1 až −3 · laboratoř zdarma</span>
    <div class="row"><button class="btn go" id="start">${s.lab||s.step?"Pokračovat":"Jdeme na to"}</button><a class="btn" href="${MAKECODE}" target="_blank" rel="noopener">🚀 MakeCode</a></div>
    ${labDone?`<div class="row"><button class="btn ghost sm" id="relab">🔬 Projít laboratoř znovu</button></div>`:""}`);
   $("#start").onclick=()=>{s.ph=labDone?"steps":"lab";LAB.key="";saveG();render();};
@@ -901,18 +1046,38 @@ function rateView(id){const s=G.lv[id];
   $("#rgo").onclick=()=>{s.note=$("#rn").value.trim();if(!s.rate||!s.diff){$("#rm").textContent="Dej hvězdičky a vyber, jak těžké to bylo.";return;}finishLevel(id);};}
 function finishLevel(id){const s=G.lv[id],before=good();let g=gradePen(s.pen);if(s.req)g=Math.max(g,CFG.OPRAVA_MAX);if(s.prev)g=Math.min(g,s.prev);
   s.grade=g;s.at=now();s.late=s.at>dl(id)?1:0;s.ph="done";s.sent=0;saveG();render();confetti();
-  if(good()>=CFG.DOBRYCH&&before<CFG.DOBRYCH)setTimeout(()=>modal(`<h2>🏆 Jednička do žákovské!</h2><p class="cp">Máš ${CFG.DOBRYCH}× známku lepší než 4. Nezapomeň odeslat všechna odevzdání e-mailem a ukázat to panu učiteli.</p>`),900);}
+  if(!bonusCls()&&good()>=CFG.DOBRYCH&&before<CFG.DOBRYCH)setTimeout(()=>modal(`<h2>🏆 Jednička do žákovské!</h2><p class="cp">Máš ${CFG.DOBRYCH}× známku lepší než 4. Nezapomeň odeslat všechna odevzdání e-mailem a ukázat to panu učiteli.</p>`),900);}
 function doneView(id){const s=G.lv[id],code=subCode(id),canRetry=!s.req&&s.grade>1&&now()<dl(id);mountFor(id);
   left(`<div class="kicker">${s.req?"Napraveno":"Hotovo"} · ${esc(s.req?RNAME[id]:NAME[id])}</div>
    <div class="gcard"><div><div class="gname">${esc(G.name)} · ${esc(G.cls)}</div><div class="gsub">body ${Math.max(0,PTS0-s.pen)} z ${PTS0} · nápovědy ${s.hints} · pokusy o odevzdání ${s.tries}${s.skip?" · kontrola učitelem":""}</div>
-    <div class="gsub">${COUNTS(id)?"⭐ Počítá se do jedničky":"Tréninkový level, známka se nezapisuje"}</div><div class="gsub" style="font-weight:700;color:${s.sent?"var(--ok)":"var(--sun)"}">${s.sent?"✓ E-mail připraven k odeslání":"Ještě to musíš odeslat e-mailem"}</div></div><div class="gnum">${s.grade}</div></div>
-   <p class="cp" style="margin-top:12px">Kód odevzdání: <span class="code" style="display:inline-block;font-size:20px;padding:6px 12px;margin:0">${code}</span></p>
-   <div class="box2"><h3>📧 Odevzdáno je, až pošleš e-mail</h3><p>Rozhoduje čas, kdy e-mail dorazí. Přilož k němu i soubor <b>.hex</b> z MakeCode.</p>
-    <div class="row"><button class="btn go" id="send">📧 Poslat panu učiteli</button>${canRetry?`<button class="btn ghost sm" id="retry">🔁 Zkusit znovu na lepší známku</button>`:""}</div></div>
+    <div class="gsub">${bonusCls()?(s.grade===1&&!s.late?"🏅 Jednička → můžeš si vybrat odměnu":"🏅 Odměna je jen za jedničku včas"):COUNTS(id)?"⭐ Počítá se do jedničky":"Tréninkový level, známka se nezapisuje"}</div>${bonusCls()?"":`<div class="gsub" style="font-weight:700;color:${s.sent?"var(--ok)":"var(--sun)"}">${s.sent?"✓ Označeno jako odeslané":"Ještě to musíš odeslat e-mailem"}</div>`}</div><div class="gnum">${s.grade}</div></div>
+   ${bonusCls()?"":`<p class="cp" style="margin-top:12px">Kód odevzdání: <span class="code" style="display:inline-block;font-size:20px;padding:6px 12px;margin:0">${code}</span></p>`}
+   ${bonusCls()?`<div class="box2"><h3>Co dál?</h3>
+    <p>${isOne(id)?(claimOf().lv[id]?"Odměnu za tenhle úkol už máš vybranou.":"Máš jedničku! Odměnu si vyber do <b>"+fmtD(dl(id))+"</b>."):"Na odměnu je potřeba jednička včas."+(canRetry?" Můžeš to zkusit znovu.":"")}</p>
+    ${isOne(id)&&!claimOf().lv[id]?`<p class="cp">💾 <b>Soubor .hex si schovej.</b> Až budeš posílat kód odměny, přiložíš ho k e-mailu.</p>`:""}
+    <div class="row"><button class="btn go" id="bnext">▶ Pokračovat</button><button class="btn" id="bgift">🏅 Vybrat odměnu</button><button class="btn ghost" id="bend">⏹ Ukončit</button>${canRetry?`<button class="btn ghost sm" id="retry">🔁 Zkusit znovu na lepší známku</button>`:""}</div></div>`:`   <div class="box2"><h3>📧 Odevzdáno je, až pošleš e-mail ze svého školního účtu</h3>
+    <p>Rozhoduje čas, kdy e-mail dorazí. Posílej ze své školní adresy <b>prijmeni.jmeno@${esc(CFG.DOMAIN)}</b> (bez háčků a čárek).</p>
+    <ol class="send-steps">
+     <li>Otevři <b>outlook.office.com</b> a přihlas se školním účtem.</li>
+     <li>Nový e-mail na adresu <span class="code cpy">${esc(CFG.MAIL)}</span> <button class="btn ghost sm" id="cpMail">📋 Zkopírovat</button><br><small>⚠️ Pozor, je to jiná adresa, než školní adresa pana učitele.</small></li>
+     <li>Do e-mailu napiš kód odevzdání <span class="code cpy">${code}</span> <button class="btn ghost sm" id="cpCode">📋 Zkopírovat</button></li>
+     <li>Přilož stažený soubor <b>.hex</b> z MakeCode a odešli.</li>
+    </ol>
+    <div class="row"><button class="btn go" id="sentOk">✓ Odeslal(a) jsem</button>${canRetry?`<button class="btn ghost sm" id="retry">🔁 Zkusit znovu na lepší známku</button>`:""}</div>
+    <p class="cp" style="margin-top:14px">Máš v počítači poštovní aplikaci (např. Outlook) a jsi v ní přihlášený školním účtem? Pak to jde rychleji, e-mail se vyplní sám. Soubor .hex ale přilož ručně.</p>
+    <div class="row"><button class="btn ghost" id="send">📧 Odeslat automaticky</button></div></div>`}
    ${SIDES.filter(x=>x.at===id).length?`<div class="memo"><div class="t"><b>Máš chuť na víc?</b><span>Pod levelem na mapě jsou dobrovolné odbočky: ${SIDES.filter(x=>x.at===id).map(x=>x.icon+" "+x.name).join(", ")}.</span></div></div>`:""}`);
+  if(bonusCls()){$("#bnext").onclick=()=>{const nx=PATH().find(l=>!G.lv[l].at&&st(l)!=="locked");G.view=nx?{t:"lv",id:nx}:{t:"map"};saveG();render();scrollTo({top:0,behavior:"smooth"});};
+    $("#bgift").onclick=()=>{G.view={t:"goal"};saveG();render();scrollTo({top:0,behavior:"smooth"});};
+    $("#bend").onclick=endModal;}
+  else{
   $("#send").onclick=()=>mail("ODEVZDÁNÍ | "+who()+" | "+(s.req?RNAME[id]+" (náprava)":NAME[id]),
     `Žák: ${G.name} (${G.email}), třída ${G.cls}\nLevel: ${s.req?RNAME[id]+" – náprava":NAME[id]}\nKód odevzdání: ${code}\nZnámka podle hry: ${s.grade}\nBody: ${Math.max(0,PTS0-s.pen)} z ${PTS0}, nápovědy: ${s.hints}, pokusy: ${s.tries}\nDokončeno ve hře: ${fmtDT(s.at)}${s.late?" (po termínu)":""}\n\nHodnocení: ${"★".repeat(s.rate)}${"☆".repeat(5-s.rate)} · obtížnost: ${["","lehké","akorát","těžké"][s.diff]||"-"}\nPoznámka: ${s.note||"-"}\n\n(Přikládám soubor .hex z MakeCode.)`,
     ()=>{s.sent=1;saveG();setTimeout(render,400);});
+  const cp=(btn,txt)=>{const ok=()=>{btn.textContent="Zkopírováno ✓";};if(navigator.clipboard)navigator.clipboard.writeText(txt).then(ok,()=>prompt("Zkopíruj:",txt));else prompt("Zkopíruj:",txt);};
+  $("#cpMail").onclick=e=>cp(e.currentTarget,CFG.MAIL);$("#cpCode").onclick=e=>cp(e.currentTarget,code);
+  $("#sentOk").onclick=()=>{s.sent=1;saveG();render();};}
+
   const rt=$("#retry");if(rt)rt.onclick=()=>dlgConfirm("Zkusit úkol znovu? Lepší známka se počítá, horší ne.",()=>{const keep={lab:s.lab,prev:s.grade,rate:s.rate,diff:s.diff,note:s.note};Object.assign(s,newLv(),keep,{ph:"steps"});saveG();render();});}
 
 /* ===================== ODBOČKY (dobrovolné) ===================== */
@@ -972,12 +1137,25 @@ function teacher(){
    <div class="box2"><h3>Simulace data (na vyzkoušení dluhu)</h3><p>Hra teď počítá s datem <b>${fmtDT(now())}</b>${G.shift?" (posun "+G.shift+" dní)":""}.</p>
     <div class="row"><button class="btn ghost sm" data-sh="-7">−7 dní</button><button class="btn ghost sm" data-sh="-1">−1</button><button class="btn ghost sm" data-sh="1">+1</button><button class="btn ghost sm" data-sh="7">+7 dní</button><button class="btn ghost sm" data-sh="0">Dnešek</button></div></div>
    <div class="box2"><h3>Vyzkoušet jako třída</h3><p>Teď: <b>${esc(G.cls)}</b></p><div class="row"><button class="btn ghost sm" data-cl="5.A">5.A (zamčeno)</button><button class="btn ghost sm" data-cl="8.A">8.A (otevřeno)</button></div></div>
+   <div class="box2"><h3>Ověřit kód odměny</h3><input class="txt" id="re" placeholder="prijmeni.jmeno@${CFG.DOMAIN}"><input class="txt" id="rc" placeholder="XXXX-XXXX-XX" style="font-family:'JetBrains Mono',monospace;text-transform:uppercase"><div class="row"><button class="btn sm" id="rgo">Ověřit</button></div><div id="rr"></div></div>
    <div class="box2"><h3>Ověřit kód odevzdání</h3><input class="txt" id="ve" placeholder="prijmeni.jmeno@${CFG.DOMAIN}"><input class="txt" id="vc" placeholder="XXXX-XXXX-XXX" style="font-family:'JetBrains Mono',monospace;text-transform:uppercase"><div class="row"><button class="btn sm" id="vgo">Ověřit</button></div><div id="vr"></div></div>
-   <div class="box2"><h3>Termíny</h3><p>${LV.map(l=>esc(NAME[l])+": "+fmtDT(T(CFG.TERMIN[l]))).join("<br>")}<br>Náprava do: ${fmtDT(T(CFG.OPRAVY_DO))}</p><p class="tiny">Mění se v souboru nahoře v CFG.</p></div>`);
+   <div class="box2"><h3>Start tříd (5. a 6. ročník)</h3><p>${Object.keys(CFG.START).length?Object.entries(CFG.START).map(([c,d])=>esc(c)+": "+fmtD(T(d+"T00:00"))).join("<br>"):"Zatím žádná třída nezačala."}</p><p class="tiny">V testovacím režimu začíná třída bez data dnes. Posun data o +7 dní otevře další zastávku.</p></div>
+   <div class="box2"><h3>Termíny (7.–9. ročník)</h3><p>${LV0.map(l=>esc(NAME[l])+": "+fmtDT(T(CFG.TERMIN[l]))).join("<br>")}<br>Náprava do: ${fmtDT(T(CFG.OPRAVY_DO))}</p><p class="tiny">Mění se v souboru nahoře v CFG.</p></div>`);
   $$("[data-cl]").forEach(b=>b.onclick=()=>{G.cls=b.dataset.cl;saveG();render();teacher();});
   $$("[data-sh]").forEach(b=>b.onclick=()=>{const v=+b.dataset.sh;G.shift=v?(G.shift||0)+v:0;saveG();render();teacher();});
+  $("#rgo").onclick=()=>{const r=readReward($("#rc").value,$("#re").value.trim().toLowerCase());
+    $("#rr").innerHTML=r?`<div class="ck y">✓ Kód odměny je platný<span>${r.lv.map(l=>"jednička navíc: "+esc(NAME[l])).concat(r.side.map(s=>"bonus: "+esc((SIDES.find(x=>x.id===s)||{}).name||s))).join(" · ")||"nic"} · vytvořeno ${fmtD(r.day)}</span></div>`:`<div class="ck n">✗ Kód odměny nesedí k tomuhle e-mailu</div>`;};
   $("#vgo").onclick=()=>{const r=readSub($("#vc").value,$("#ve").value.trim().toLowerCase());
     $("#vr").innerHTML=r?`<div class="ck y">✓ Kód je platný<span>${esc(NAME[r.lv])} · známka <b>${r.grade}</b> · nápovědy ${r.hints} (−${r.pen} b.) · pokusy ${r.tries} · ${r.late?"po termínu":"včas"}${r.req?" · náprava":""}${r.skip?" · .hex kontroloval učitel":""} · dokončeno ${fmtD(r.day)} · hodnocení ${r.rate}★</span></div>`:`<div class="ck n">✗ Kód nesedí k tomuhle e-mailu<span>Překlep, nebo kód patří jinému žákovi.</span></div>`;};}
+function endModal(){if(!G.name)return;const code=makeSave(),r=rewardable().length;
+  modal(`<h2>⏹ Ukončit hru</h2>${r?`<p class="cp warn2">Pozor: máš ${r} ${r===1?"odměnu":"odměny"} k výběru. ${r===1?"Vyber si ji":"Vyber si je"} dřív, než skončíš.</p>`:""}
+   <p class="cp">Tvůj postup se uloží do kódu. Příště se přihlas jménem, třídou a tímhle kódem a budeš pokračovat, kde jsi skončil.</p><div class="code">${code}</div>
+   <div class="row"><button class="btn ghost" id="em1">📋 Zkopírovat kód</button><button class="btn ghost" id="em2">📧 Poslat si ho e-mailem</button></div>
+   <div class="row">${r?`<button class="btn" id="em4">🏅 Nejdřív vybrat odměnu</button>`:""}<button class="btn go" id="em3">Mám kód, ukončit</button></div>`);
+  $("#em1").onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(code).then(()=>{$("#em1").textContent="Zkopírováno ✓";});};
+  $("#em2").onclick=()=>{const b=`Ahoj ${G.name.split(" ")[0]},\n\ntvůj kód do hry Cesta Sadskou:\n\n${code}\n\nHra: ${location.href.split("#")[0]}`;if(G.test)return toast5("Test: kód by šel žákovi");location.href="mailto:"+G.email+"?subject="+encodeURIComponent("Můj kód do hry Cesta Sadskou")+"&body="+encodeURIComponent(b);};
+  const g=$("#em4");if(g)g.onclick=()=>{closeModal();G.view={t:"goal"};saveG();render();};
+  $("#em3").onclick=()=>{G=FRESH();try{sessionStorage.removeItem("cesta8");}catch(e){}closeModal();render();login();};}
 function saveModal(){if(!G.name)return;const code=makeSave();
   modal(`<h2>💾 Uložit a pokračovat později</h2><p class="cp">Kód uloží, kde jsi skončil. Po zavření okna se jinak všechno smaže.</p><div class="code">${code}</div>
    <div class="row"><button class="btn go" id="sm1">📧 Poslat si ho e-mailem</button><button class="btn ghost" id="sm2">Zkopírovat</button></div>
@@ -998,7 +1176,7 @@ function login(){
   $("#tst").onclick=()=>dlgPin(()=>{G=FRESH();G.name="Test Učitel";G.email="test.ucitel@"+CFG.DOMAIN;G.cls=CFG.TRIDY[0];G.test=true;saveG();closeModal();render();toast5("Testovací režim: e-maily se neposílají. Datum posuneš v ? → 🔧 Učitel.");});
   const go=()=>{const j=$("#jm").value.trim(),p=$("#pr").value.trim();if(!j||!p){$("#lm").textContent="Napiš jméno i příjmení.";return;}
     const e=em(),code=$("#kc").value.trim(),ng=FRESH();ng.name=j+" "+p;ng.email=e;
-    if(code){const d=readSave(code,e);if(!d){$("#lm").textContent="Kód nesedí k tomuhle jménu. Zkontroluj ho v e-mailu.";return;}ng.cls=cls||CFG.TRIDY[d.cls];ng.fb=d.fb;ng.lv=d.lv;ng.side=d.side;}
+    if(code){const d=readSave(code,e);if(!d){$("#lm").textContent="Kód nesedí k tomuhle jménu. Zkontroluj ho v e-mailu.";return;}ng.cls=cls||CFG.TRIDY[d.cls];ng.fb=d.fb;ng.lv=Object.assign(Object.fromEntries(LV.map(l=>[l,newLv()])),d.lv);ng.claim=d.claim||{lv:{},side:{},last:""};ng.side=d.side;}
     else{if(!cls){$("#lm").textContent="Vyber třídu.";return;}ng.cls=cls;}
     G=ng;saveG();closeModal();render();};
   $("#lgo").onclick=go;$("#kc").onkeydown=e=>{if(e.key==="Enter")go();};$("#jm").focus();}

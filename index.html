@@ -283,7 +283,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div class="sp"></div>
   <button class="ib" id="bMap" aria-label="Mapa">🗺️<span class="hs"> Mapa</span></button>
   <button class="ib" id="bSave">💾<span class="hs"> Uložit kód</span></button>
-  <button class="ib bug" id="bFb" aria-label="Nahlásit chybu nebo nápad">🐞<span class="hs"> Nahlásit</span></button>
+  <button class="ib bug" id="bFb" aria-label="Nahlásit chybu nebo nápad">🐞<span class="hs"> Nahlásit</span><span id="fbn"></span></button>
   <button class="ib" id="bRules" aria-label="Jak to funguje">?</button>
   <span class="ib" id="who" style="cursor:default;font-weight:700"></span>
   <span class="ib pts" title="Hvězdy">★ <span id="pts">0</span></span>
@@ -302,7 +302,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 /* ===================== NASTAVENÍ PRO UČITELE =====================
    Termíny a pravidla se mění jen tady. Časy jsou místní (Praha).        */
 const CFG={
-  VERZE:"verze 5",
+  VERZE:"verze 5.3",
   MAIL:"lukashorak00@gmail.com",                                 /* DOPLŇ: adresa, kam chodí odevzdání, žádosti o nápravu a zpětná vazba */
   DOMAIN:"zs-sadska.cz",
   TRIDY:[5,6,7,8,9].flatMap(r=>["A","B","C"].map(t=>r+"."+t)),
@@ -473,7 +473,7 @@ const unlockAt=id=>{const s=startOf();return s?s+(pos(id)-1)*CFG.TYDEN*DAY:Infin
 const isLocked=id=>lockedCls()&&now()<unlockAt(id);
 /* platný výsledek levelu: hotový pokus, nebo záloha původního výsledku, když žák zkouší znovu na lepší známku */
 const res=id=>{const s=G.lv[id];return s.at?s:(s.bak||null);};
-const isOne=id=>{const r=res(id);return !!r&&r.grade===1&&!r.late&&!G.lv[id].req;};
+const isOne=id=>{const r=res(id);return !!r&&r.grade===1&&!r.late&&!G.lv[id].req&&!(bonusCls()&&r.skip);};
 const bonusOnes=()=>PATH().filter(isOne).length;
 const sideDone=x=>{const d=G.side[x.id]||{};return !!(d.d||d.s);};
 const claimOf=()=>G.claim=G.claim||{lv:{},side:{},last:""};
@@ -499,7 +499,7 @@ const STL={locked:"Zamčeno",open:"Otevřeno",done:"Hotovo",fixed:"Napraveno",de
 /* 8./9. ročník: neodevzdaný projekt po termínu = 5 (dluh), dokud ho žák nenapraví */
 function grade(id){const r=res(id);if(r)return r.grade;return !bonusCls()&&COUNTS(id)&&["debt","repair","lost"].includes(st(id))?5:0;}
 const good=()=>CFG.ZNAMKUJE.filter(l=>{const g=grade(l);return g>0&&g<4;}).length;
-const stars=()=>LV.reduce((n,l)=>n+(res(l)?10:0),0)+Object.values(G.side).reduce((n,s)=>n+(s.d||s.s?5:0),0)+Math.min(10,(G.fb||0)*2);
+const stars=()=>LV.reduce((n,l)=>n+(res(l)?10:0),0)+Object.values(G.side).reduce((n,s)=>n+(s.o?2:0)+(s.d||s.s?5:0),0)+Math.min(10,(G.fb||0)*2);
 
 /* ===================== E-MAILY ===================== */
 function mail(subject,body,after){
@@ -797,17 +797,23 @@ const RSTEPS={
 const stepsOf=id=>(G.lv[id].req?RSTEPS:STEPS)[id]();
 const kindOf=id=>({c1:"majak",c2:"tanec",l1:"pocitadlo",l2:"stopky",l3:"teplomer",l4:"knp",l5:"kostka",l6:"laska"})[id]+(G.lv[id].req?"2":"");
 
+/* legenda: barva bloku = kategorie v MakeCode (zdarma, jen kategorie, které cíl potřebuje) */
+const CAT=[["basic","Základní","var(--c-basic)"],["input","Vstup","var(--c-input)"],["var","Proměnné","var(--c-var)"],["loop","Cykly","var(--c-loop)"],["logic","Logika","var(--c-logic)"],["math","Matematika","var(--c-math)"]];
+function legend(bs){const used=new Set();const pt=p=>{if(!p||typeof p!=="object")return;if(p.math){used.add("math");p.math.forEach(pt);}if(p.cmp){used.add("logic");p.cmp.forEach(pt);}if(p.v)used.add("var");};
+  const walk=b=>{if(!b)return;if(b.if){used.add("logic");b.if.forEach(br=>{br[0].forEach(pt);br[1].forEach(walk);});(b.else||[]).forEach(walk);return;}if(b.c)used.add(b.c);(b.p||[]).forEach(pt);(b.body||[]).forEach(walk);};
+  bs.forEach(walk);const items=CAT.filter(c=>used.has(c[0]));if(!items.length)return"";
+  return `<p class="silcap" style="margin-top:4px">Barva ti řekne, kde blok v MakeCode najdeš: ${items.map(([,n,col])=>`<span style="display:inline-block;background:${col};color:#fff;border-radius:6px;padding:1px 8px;margin:2px 2px;font:700 13px Nunito">${n}</span>`).join("")}</p>`;}
 function stepper(id){
   const S=G.lv[id],C=stepsOf(id),k=Math.min(S.step,C.length-1),c=C[k],u=S.used[k]||0,qd=S.qd[k]||!c.q;let body=c.pre||"";
   if(c.q){body+=`<p class="cp"><b>${esc(c.q.q)}</b></p>`+c.q.o.map((o,i)=>`<button class="opt ${S.qd[k]&&i===c.q.a?"ok":""}" data-q="${i}" ${S.qd[k]?"disabled":""}>${esc(o)}</button>`).join("")+`<div id="qx">${S.qd[k]?`<p class="cp ok2">${esc(c.q.e)}</p>`:""}</div>`;}
   const hasSil=!!c.sil,hl=hasSil?silCount(c.sil()):(c.h||[]).length;
-  if(hasSil&&qd)body+=`<p class="silcap">Cíl: poskládej v MakeCode tyhle bloky${u?"":" (popisky jsou schované)"}</p>${silWS(c.sil(),u)}<p class="silcap">Odkryto ${u} z ${hl} bloků</p>`;
+  if(hasSil&&qd)body+=`<p class="silcap">Cíl: poskládej v MakeCode tyhle bloky${u?"":" (popisky jsou schované)"}</p>${legend(c.sil())}${silWS(c.sil(),u)}<p class="silcap">Odkryto ${u} z ${hl} bloků</p>`;
   if(c.upload&&qd)body+=uploadBox(S);
   if(!hasSil)body+=Array.from({length:u},(_,i)=>'<div class="hintbox"><b>Nápověda '+(i+1)+':</b> '+esc(c.h[i])+"</div>").join("");
   left(`<div class="kicker">${S.req?"Opravná mise":"Úkol"} · ${esc(S.req?RNAME[id]:NAME[id])} · krok ${k+1} z ${C.length}</div><div class="dots">${C.map((_,i)=>'<i class="'+(i<=k?"on":"")+'"></i>').join("")}</div>
    <h2 class="st">${esc(c.t)}</h2>${body}
    <p class="status">Body: <b>${Math.max(0,PTS0-S.pen)}</b> z ${PTS0} · zatím na známku <b>${S.req?Math.max(gradePen(S.pen),CFG.OPRAVA_MAX):gradePen(S.pen)}</b>${S.req?" (oprava: nejlépe "+CFG.OPRAVA_MAX+")":""}</p>
-   <div class="row">${qd&&u<hl?(hasSil?'<button class="btn hint sm" id="hn">💡 Odkrýt blok (−1 bod)</button>':'<button class="btn hint sm" id="hn">💡 Nápověda '+(u+1)+'/'+hl+' (−'+hintCost(u,hl)+' b.)</button>'):""}
+   <div class="row">${qd&&u<hl?(hasSil?'<button class="btn hint sm" id="hn">💡 Odkrýt blok (−1 bod'+(bonusCls()&&!S.req&&gradePen(S.pen)===1&&gradePen(S.pen+1)>1?', pak už ne na jedničku':'')+')</button>':'<button class="btn hint sm" id="hn">💡 Nápověda '+(u+1)+'/'+hl+' (−'+hintCost(u,hl)+' b.)</button>'):""}
    <button class="btn ghost sm" id="bk">◀</button>${qd?`<button class="btn go sm" id="nx">${k<C.length-1?"Hotovo, dál":"Mám hotovo"}</button>`:""}<a class="btn ghost sm" href="${MAKECODE}" target="_blank" rel="noopener">MakeCode ↗</a></div>
    ${S.bak?`<p class="tiny">Zkoušíš to znovu. Platí známka <b>${S.bak.grade}</b>, dokud tenhle pokus nedopadne lépe. <button class="linkbtn" id="unretry">Zrušit opakování</button></p>`:""}`);
   const ur=$("#unretry");if(ur)ur.onclick=()=>dlgConfirm("Zrušit opakování a nechat známku "+S.bak.grade+"?",()=>{restoreBak(id);saveG();render();});
@@ -870,8 +876,8 @@ function checkProgram(kind,ts){
   if(kind==="laska"){const v=rv(0,4);
     ok("Spuštění dotekem pinu 0",pin,"Chybí blok při stisknutí pinu P0 (Vstup).");
     ok("Náhodné číslo od 0 do 4",!!v,knpLike?"Tohle je Kámen, nůžky, papír, ne láskoměr.":"Chybí nastav laska na náhodné číslo od 0 do 4."+rmsg);
-    const got=v?[0,1,2,3,4].filter(n=>cmp(v,n)).length:0,leds=(X.match(/basic\.showLeds/g)||[]).length;
-    ok("Srdce pro 0 až 4",got>=5&&leds>=5,!v?"Nejdřív oprav náhodné číslo.":got<5?"Větve máš jen pro "+got+" z 5 čísel (0 až 4). Další přidáš v bloku když přes ⊕.":"Každá větev potřebuje svůj obrázek (ukaž LED). Máš jich "+leds+".");
+    const got=v?[0,1,2,3,4].filter(n=>cmp(v,n)).length:0,leds=(X.match(/basic\.(showLeds|showIcon|clearScreen)\(/g)||[]).length;
+    ok("Srdce pro 0 až 4",got>=5&&leds>=5,!v?"Nejdřív oprav náhodné číslo.":got<5?"Větve máš jen pro "+got+" z 5 čísel (0 až 4). Další přidáš v bloku když přes ⊕.":"Do každé větve dej obrázek (ukaž LED nebo ukaž ikonu). Máš jich "+leds+".");
     ok("Srdce chvíli svítí",/basic\.pause\(\s*\d{3,}/.test(X),"Chybí čekej za srdcem. Bez něj ho hned přepíše další obrázek.");
     ok("Po startu text",/basic\.showString\(/.test(X),"Chybí zobraz text (třeba Love) při startu.");
     return R;}
@@ -923,20 +929,33 @@ function checkProgram(kind,ts){
     ok("Tlačítko B vynuluje",bB&&!!v&&new RegExp("\\b"+v+"\\s*=\\s*0\\b").test(X),"Chybí při stisknutí tlačítka B → nastav "+(v||"čas")+" na 0.");
     return R;}
   return R;}
+/* pozná, ke kterému úkolu program patří (kvůli souborům se stejným jménem) */
+function guessTask(ts){const X=ts.replace(/\s+/g," ");
+  if(/onPinPressed\(\s*TouchPin\.P0/.test(X))return"laska";
+  if(/randint\(\s*1\s*,\s*6\s*\)/.test(X))return"kostka";
+  if(/randint\(\s*1\s*,\s*3\s*\)/.test(X))return"knp";
+  if(/input\.temperature\(\)/.test(X))return"teplomer";
+  if(/showArrow\(/.test(X)&&/for\s*\(/.test(X))return"tanec";
+  if(/IconNames\.(Small)?Diamond/.test(X))return"majak";
+  if(/basic\.forever\(/.test(X)&&/basic\.pause\(\s*1000/.test(X)&&/(\+=|-=)/.test(X))return"stopky";
+  if(/Button\.A/.test(X)&&/\+=\s*1\b/.test(X))return"pocitadlo";
+  return"";}
+const TASKN={majak:"Maják",tanec:"Tanec robota",pocitadlo:"Proměnná (počítadlo)",stopky:"Časovač (stopky)",teplomer:"Když … jinak (teploměr)",knp:"Kámen, nůžky, papír",kostka:"Hoď kostkou",laska:"Láskoměr"};
 function uploadBox(S){const r=S.hexRes;
-  return `<div class="upbox" id="upbox"><b>📤 Odevzdej svůj program</b><p style="margin:6px 0 0;font-size:15px">V MakeCode klikni na 💾 vedle názvu projektu. Stažený soubor <b>.hex</b> přetáhni sem nebo ho vyber. Hra ho zkontroluje a řekne ti, co opravit.</p>
+  return `<div class="upbox" id="upbox"><b>📤 Odevzdej svůj program</b><p style="margin:6px 0 0;font-size:15px">V MakeCode klikni na 💾 vedle názvu projektu. Stažený soubor <b>.hex</b> přetáhni sem nebo ho vyber. Hra ho zkontroluje a řekne ti, co opravit.</p><p class="tiny" style="margin:4px 0 0">Tip: v MakeCode nejdřív přejmenuj projekt podle úkolu, ať se ti soubory nepletou.</p>
    <label class="btn ghost sm" style="margin-top:10px">Vybrat soubor .hex<input type="file" id="upf" accept=".hex" hidden></label>
-   ${r?`<div style="margin-top:12px">${r.err?`<p class="cp warn2">${esc(r.err)}</p>`:`<p style="margin:0 0 6px;color:var(--soft);font-size:14px">Soubor: ${esc(r.file)} · projekt „${esc(r.name)}“ · pokus ${S.tries}</p>`+r.R.map(x=>`<div class="ck ${x.ok?"y":"n"}">${x.ok?"✓":"✗"} ${esc(x.t)}${x.ok?"":`<span>${esc(x.why)}</span>`}</div>`).join("")+(S.hexOk?`<p class="cp ok2" style="font-weight:800">Program je v pořádku! Nahraj ho i do micro:bitu a vyzkoušej.</p>`:`<p class="cp">Oprav to v MakeCode, ulož znovu a nahraj nový soubor. Za pokusy body neztrácíš.</p>`)}</div>`:""}
-   ${S.hexOk?"":`<p style="margin:10px 0 0;font-size:13px"><button class="linkbtn" id="upskip">Soubor nejde nahrát? Pan učitel to zkontroluje sám (PIN)</button></p>`}</div>`;}
+   ${r?`<div style="margin-top:12px">${r.err?`<p class="cp warn2">${esc(r.err)}</p>`:`<p style="margin:0 0 6px;color:var(--soft);font-size:14px">Soubor: ${esc(r.file)} · projekt „${esc(r.name)}“ · pokus ${S.tries}</p>`+(r.wrong?`<p class="cp warn2" style="font-weight:700">Tohle vypadá jako program ${esc(r.wrong)}. Nahráváš správný soubor? V MakeCode otevři projekt k tomuhle úkolu a ulož ho znovu.</p>`:"")+r.R.map(x=>`<div class="ck ${x.ok?"y":"n"}">${x.ok?"✓":"✗"} ${esc(x.t)}${x.ok?"":`<span>${esc(x.why)}</span>`}</div>`).join("")+(S.hexOk?`<p class="cp ok2" style="font-weight:800">Program je v pořádku! Nahraj ho i do micro:bitu a vyzkoušej.</p>`:`<p class="cp">Oprav to v MakeCode, ulož znovu a nahraj nový soubor. Za pokusy body neztrácíš.</p>`)}</div>`:""}
+   ${S.hexOk?"":bonusCls()?`<p style="margin:10px 0 0;font-size:13px"><button class="linkbtn" id="upskip">Soubor nejde nahrát? Pokračuj bez kontroly (pak ale není odměna)</button></p>`:`<p style="margin:10px 0 0;font-size:13px"><button class="linkbtn" id="upskip">Soubor nejde nahrát? Pan učitel to zkontroluje sám (PIN)</button></p>`}</div>`;}
 function wireUpload(S,kind,redraw){const box=$("#upbox");if(!box)return;
   const handle=f=>{if(!f)return;const rd=new FileReader();rd.onload=()=>{let res;try{const src=hexSource(String(rd.result));
-      if(!src)res={err:"V souboru jsem nenašel program. Je to opravdu soubor .hex z MakeCode?"};else{const R=checkProgram(kind,src.ts);res={file:f.name,name:src.name,R};S.hexOk=R.every(x=>x.ok)?1:0;}}
+      if(!src)res={err:"V souboru jsem nenašel program. Je to opravdu soubor .hex z MakeCode?"};else{const R=checkProgram(kind,src.ts),okAll=R.every(x=>x.ok),gt=guessTask(src.ts),base=kind.replace(/2$/,"");res={file:f.name,name:src.name,R,wrong:!okAll&&gt&&gt!==base?TASKN[gt]:""};S.hexOk=okAll?1:0;}}
     catch(e){res={err:"Soubor se nepodařilo přečíst. Ulož projekt v MakeCode znovu."};}
     S.hexRes=res;S.tries=(S.tries||0)+1;saveG();redraw();};rd.readAsText(f);};
   $("#upf").onchange=e=>handle(e.target.files[0]);
   box.addEventListener("dragover",e=>{e.preventDefault();box.classList.add("over");});box.addEventListener("dragleave",()=>box.classList.remove("over"));
   box.addEventListener("drop",e=>{e.preventDefault();box.classList.remove("over");handle(e.dataTransfer.files[0]);});
-  const sk=$("#upskip");if(sk)sk.onclick=()=>dlgPin(()=>{S.hexOk=1;S.skip=1;S.hexRes={file:"-",name:"kontrola učitelem",R:[{t:"Pan učitel zkontroloval program sám",ok:true}]};saveG();redraw();});}
+  const sk=$("#upskip");if(sk)sk.onclick=()=>{if(bonusCls())return dlgConfirm("Pokračovat bez kontroly programu? Level dokončíš, ale odměna za něj nebude.",()=>{S.hexOk=1;S.skip=1;S.hexRes={file:"-",name:"bez kontroly",R:[{t:"Pokračuješ bez kontroly programu",ok:true}]};saveG();redraw();});
+    dlgPin(()=>{S.hexOk=1;S.skip=1;S.hexRes={file:"-",name:"kontrola učitelem",R:[{t:"Pan učitel zkontroloval program sám",ok:true}]};saveG();redraw();});};}
 
 /* ===================== OBRAZOVKY ===================== */
 const left=h=>{$("#left").innerHTML=h;};
@@ -952,7 +971,7 @@ function drawPath(){
     return `<div class="stop ${cls} ${sel}"><button class="node" data-stop="${s.id}" aria-label="${esc(s.name)}">${ic}</button><div class="lbl">${esc(s.name)}</div><div class="sub">${esc(sub)}</div>${chips?`<div class="chips">${chips}</div>`:""}</div>`;}).join("");
   $$("[data-stop]").forEach(b=>b.onclick=()=>{if(!G.name)return;const id=b.dataset.stop;G.view=id==="start"?{t:"map"}:id==="goal"?{t:"goal"}:{t:"lv",id};LAB.key="";saveG();render();scrollTo({top:0,behavior:"smooth"});});
   $$("[data-side]").forEach(b=>b.onclick=()=>{if(!G.name)return;G.view={t:"side",id:b.dataset.side};saveG();render();});
-  $("#pts").textContent=stars();$("#tbadge").style.display=G.test?"":"none";$("#who").textContent=G.name?(G.cls+" · "+G.name):"–";}
+  $("#pts").textContent=stars();$("#tbadge").style.display=G.test?"":"none";$("#fbn").textContent=G.fb?" ("+G.fb+")":"";$("#who").textContent=G.name?(G.cls+" · "+G.name):"–";}
 
 function lvRow(id){const k=st(id),s=G.lv[id],r=res(id)||s,again=!s.at&&s.bak?" · <b style='color:var(--sun)'>zkoušíš znovu</b>":"";
   const unsent=r.sent?"":" · <b style='color:var(--sun)'>ještě odeslat e-mailem!</b>";
@@ -1047,9 +1066,9 @@ function homeView(id){const s=G.lv[id],n=pos(id),l=L(),rep=!!s.req,labDone=s.lab
   const dlv=dl(id);
   left(`<div class="kicker">${n}. ${lockedCls()?"zastávka":"level"} · ${esc(PLACE[id])}</div><h1 class="title" style="font-size:clamp(34px,4.6vw,56px)">${esc(rep?RNAME[id]:NAME[id])}</h1>
    <p class="lead">${rep?"Opravná mise. Je trochu jiná než původní úkol, aby se nedala jen zkopírovat.":story}</p>
-   <div class="dlbox ${rep?"rep":""}">${rep?`⏳ Oprava do <b>${fmtDT(repEnd(id))}</b> · nejlepší známka <b>${CFG.OPRAVA_MAX}</b>`:hasDl(id)?`⏰ Termín: <b>${fmtDT(dlv)}</b> · zbývá <b>${remain(dlv-now())}</b>`:`🏋️ Trénink bez termínu · známka se nezapisuje. Projekty 4–6 odevzdej do <b>${fmtD(T(CFG.TERMIN.l4))}</b>.`}</div>
+   ${bonusCls()&&!rep?`<p class="tiny" style="font-size:15px">⏰ Do <b>${fmtD(dlv)}</b> · 🏅 Jednička = odměna · Opakovat můžeš, kolikrát chceš.</p>`:`<div class="dlbox ${rep?"rep":""}">${rep?`⏳ Oprava do <b>${fmtDT(repEnd(id))}</b> · nejlepší známka <b>${CFG.OPRAVA_MAX}</b>`:hasDl(id)?`⏰ Termín: <b>${fmtDT(dlv)}</b> · zbývá <b>${remain(dlv-now())}</b>`:`🏋️ Trénink bez termínu · známka se nezapisuje. Projekty 4–6 odevzdej do <b>${fmtD(T(CFG.TERMIN.l4))}</b>.`}</div>
    <div class="flow"><span class="${labDone?"ok":""}">1 · Laboratoř${labDone?" ✓":""}</span><span>2 · Úkol v MakeCode</span><span>3 · ${bonusCls()?"Odměna za jedničku":"Odevzdání e-mailem"}</span></div>
-   <span class="tag ${bonusCls()||COUNTS(id)?"must":"vol"}">${bonusCls()?"🏅 Jednička = jednička navíc":COUNTS(id)?"Počítá se do jedničky":"Tréninkový level · známka se nezapisuje"}</span> <span class="tag must">10 bodů · nápověda −1 až −3 · laboratoř zdarma</span>
+   <span class="tag ${bonusCls()||COUNTS(id)?"must":"vol"}">${bonusCls()?"🏅 Jednička = jednička navíc":COUNTS(id)?"Počítá se do jedničky":"Tréninkový level · známka se nezapisuje"}</span> <span class="tag must">10 bodů · nápověda −1 až −3 · laboratoř zdarma</span>`}
    <div class="row"><button class="btn go" id="start">${s.lab||s.step?"Pokračovat":"Jdeme na to"}</button><a class="btn" href="${MAKECODE}" target="_blank" rel="noopener">🚀 MakeCode</a></div>
    ${labDone?`<div class="row"><button class="btn ghost sm" id="relab">🔬 Projít laboratoř znovu</button></div>`:""}`);
   $("#start").onclick=()=>{s.ph=labDone?"steps":"lab";LAB.key="";saveG();render();};
@@ -1069,29 +1088,29 @@ function debtView(id){bigRight("⏳","Dluh","Termín byl "+fmtD(dl(id)));const s
       const keepLab=s.lab;Object.assign(s,newLv(),{lab:keepLab,req:now(),why:a,ph:"home"});saveG();
       mail("ŽÁDOST O NÁPRAVU | "+who()+" | "+NAME[id],`Žák: ${G.name} (${G.email}), třída ${G.cls}\nLevel: ${NAME[id]}\nŽádost podána: ${fmtDT(s.req)}\n\nProč se to nepovedlo:\n${a}\n\nCo udělám jinak:\n${b}\n\nOpravu udělám sám/sama: ano`,()=>{closeModal();toast5("Žádost je připravená v e-mailu. Odešli ji a pusť se do opravné mise.");render();});};};}
 function rateView(id){const s=G.lv[id];
-  left(`<div class="kicker">${esc(NAME[id])} · poslední krok</div><h2 class="st">Jak se ti to líbilo?</h2><p class="cp">Tvoje hodnocení pomůže hru vylepšit. Na známku nemá vliv.</p>
+  left(`<div class="kicker">${esc(NAME[id])} · poslední krok</div><h2 class="st">Jak se ti to líbilo?</h2><p class="cp">Tvoje hodnocení pomůže hru vylepšit. Na známku nemá vliv.${bonusCls()?" Je nepovinné.":""}</p>
    <div class="starsel">${[1,2,3,4,5].map(n=>`<button data-star="${n}" class="${s.rate>=n?"on":""}" aria-label="${n} hvězd">★</button>`).join("")}</div>
    <p class="cp"><b>Bylo to:</b></p><div class="refl">${[["1","😴","Lehké"],["2","🙂","Akorát"],["3","🥵","Těžké"]].map(([v,e,t])=>`<button data-df="${v}" class="${s.diff==+v?"on":""}"><span>${e}</span>${t}</button>`).join("")}</div>
    <label class="l" for="rn">Co bylo nejasné? Co bys změnil? (nepovinné)</label><textarea id="rn" rows="3" class="ta">${esc(s.note||"")}</textarea>
    <p id="rm" class="warn2" style="margin:0"></p><div class="row"><button class="btn go" id="rgo">Dokončit level</button></div>`);
   $$("[data-star]").forEach(b=>b.onclick=()=>{s.rate=+b.dataset.star;s.note=$("#rn").value;saveG();rateView(id);});
   $$("[data-df]").forEach(b=>b.onclick=()=>{s.diff=+b.dataset.df;s.note=$("#rn").value;saveG();rateView(id);});
-  $("#rgo").onclick=()=>{s.note=$("#rn").value.trim();if(!s.rate||!s.diff){$("#rm").textContent="Dej hvězdičky a vyber, jak těžké to bylo.";return;}finishLevel(id);};}
+  $("#rgo").onclick=()=>{s.note=$("#rn").value.trim();if(!bonusCls()&&(!s.rate||!s.diff)){$("#rm").textContent="Dej hvězdičky a vyber, jak těžké to bylo.";return;}finishLevel(id);};}
 function finishLevel(id){const s=G.lv[id],before=good();let g=gradePen(s.pen);if(s.req)g=Math.max(g,CFG.OPRAVA_MAX);
-  if(s.bak&&g>=s.bak.grade){const old=s.bak.grade;restoreBak(id);saveG();render();toast5("Tentokrát známka "+g+". Platí dál tvoje lepší známka "+old+", nic znovu neposílej.");return;}
+  if(s.bak&&(g>s.bak.grade||(g===s.bak.grade&&!(s.bak.skip&&!s.skip)))){const old=s.bak.grade;restoreBak(id);saveG();render();toast5("Tentokrát známka "+g+". Platí dál tvoje lepší známka "+old+", nic znovu neposílej.");return;}
   if(s.prev)g=Math.min(g,s.prev);const better=!!s.bak;
   s.grade=g;s.at=now();s.late=s.at>dl(id)?1:0;s.ph="done";s.sent=0;s.bak=null;saveG();render();confetti();
   if(better)setTimeout(()=>toast5("Lepší známka "+g+"! Pošli panu učiteli nový kód odevzdání."),600);
   if(!bonusCls()&&good()>=CFG.DOBRYCH&&before<CFG.DOBRYCH)setTimeout(()=>modal(`<h2>🏆 Jednička do žákovské!</h2><p class="cp">Máš ${CFG.DOBRYCH}× známku lepší než 4. Nezapomeň odeslat všechna odevzdání e-mailem a ukázat to panu učiteli.</p>`),900);}
-function doneView(id){const s=G.lv[id],code=subCode(id),canRetry=!s.req&&s.grade>1&&now()<dl(id);mountFor(id);
+function doneView(id){const s=G.lv[id],code=subCode(id),canRetry=!s.req&&now()<dl(id)&&(bonusCls()?(s.grade>=3||!!s.skip):s.grade>1);mountFor(id);
   left(`<div class="kicker">${s.req?"Napraveno":"Hotovo"} · ${esc(s.req?RNAME[id]:NAME[id])}</div>
    <div class="gcard"><div><div class="gname">${esc(G.name)} · ${esc(G.cls)}</div><div class="gsub">body ${Math.max(0,PTS0-s.pen)} z ${PTS0} · nápovědy ${s.hints} · pokusy o odevzdání ${s.tries}${s.skip?" · kontrola učitelem":""}</div>
-    <div class="gsub">${bonusCls()?(s.grade===1&&!s.late?"🏅 Jednička → můžeš si vybrat odměnu":"🏅 Odměna je jen za jedničku včas"):COUNTS(id)?"⭐ Počítá se do jedničky":"Tréninkový level, známka se nezapisuje"}</div>${bonusCls()?"":`<div class="gsub" style="font-weight:700;color:${s.sent?"var(--ok)":"var(--sun)"}">${s.sent?"✓ Označeno jako odeslané":"Ještě to musíš odeslat e-mailem"}</div>`}</div><div class="gnum">${s.grade}</div></div>
+    <div class="gsub">${bonusCls()?(isOne(id)?"🏅 Jednička → můžeš si vybrat odměnu":(s.skip?"🏅 Bez kontroly programu není odměna. Zkus to znovu se souborem .hex.":"🏅 Odměna je jen za jedničku včas")):COUNTS(id)?"⭐ Počítá se do jedničky":"Tréninkový level, známka se nezapisuje"}</div>${bonusCls()?"":`<div class="gsub" style="font-weight:700;color:${s.sent?"var(--ok)":"var(--sun)"}">${s.sent?"✓ Označeno jako odeslané":"Ještě to musíš odeslat e-mailem"}</div>`}</div><div class="gnum">${s.grade}</div></div>
    ${bonusCls()?"":`<p class="cp" style="margin-top:12px">Kód odevzdání: <span class="code" style="display:inline-block;font-size:20px;padding:6px 12px;margin:0">${code}</span></p>`}
    ${bonusCls()?`<div class="box2"><h3>Co dál?</h3>
-    <p>${isOne(id)?(claimOf().lv[id]?"Odměnu za tenhle úkol už máš vybranou.":"Máš jedničku! Odměnu si vyber do <b>"+fmtD(dl(id))+"</b>."):"Na odměnu je potřeba jednička včas."+(canRetry?" Můžeš to zkusit znovu.":"")}</p>
+    <p>${isOne(id)?(claimOf().lv[id]?"Odměnu za tenhle úkol už máš vybranou.":"Máš jedničku! Odměnu si vyber do <b>"+fmtD(dl(id))+"</b>."):(s.skip?"Program nebyl zkontrolovaný, proto odměna není.":"Na odměnu je potřeba jednička včas.")+(canRetry?" <b>Zkus úkol znovu bez nápověd</b>, laboratoř už nemusíš. Platí lepší známka a opakovat můžeš, kolikrát chceš.":"")}</p>
     ${isOne(id)&&!claimOf().lv[id]?`<p class="cp">💾 <b>Soubor .hex si schovej.</b> Až budeš posílat kód odměny, přiložíš ho k e-mailu.</p>`:""}
-    <div class="row"><button class="btn go" id="bnext">▶ Pokračovat</button><button class="btn" id="bgift">🏅 Vybrat odměnu</button><button class="btn ghost" id="bend">⏹ Ukončit</button>${canRetry?`<button class="btn ghost sm" id="retry">🔁 Zkusit znovu na lepší známku</button>`:""}</div></div>`:`   <div class="box2"><h3>📧 Odevzdáno je, až pošleš e-mail ze svého školního účtu</h3>
+    <div class="row"><button class="btn go" id="bnext">▶ Pokračovat</button><button class="btn" id="bgift">🏅 Vybrat odměnu</button><button class="btn ghost" id="bend">⏹ Ukončit</button></div>${canRetry?`<div class="row"><button class="btn" id="retry">🔁 Zkusit znovu na jedničku</button></div>`:""}</div>`:`   <div class="box2"><h3>📧 Odevzdáno je, až pošleš e-mail ze svého školního účtu</h3>
     <p>Rozhoduje čas, kdy e-mail dorazí. Posílej ze své školní adresy <b>prijmeni.jmeno@${esc(CFG.DOMAIN)}</b> (bez háčků a čárek).</p>
     <ol class="send-steps">
      <li>Otevři <b>outlook.office.com</b> a přihlas se školním účtem.</li>
@@ -1122,16 +1141,27 @@ const SIDES=[
  {id:"s2",at:"l1",icon:"🖥️",name:"Postav počítač",kind:"ext",area:"Digitální technologie (hardware)",url:"https://ucimit.cz/hry/stavba_pocitace/",by:"ucimit.cz",task:"Poskládej počítač ze součástek. Dej pozor, co kam patří.",shot:"hotový počítač na konci hry"},
  {id:"s4",at:"l3",icon:"🧩",name:"Bludiště",kind:"ext",area:"Algoritmizace a programování",url:"https://blockly.games/maze?lang=cs",by:"Blockly Games",task:"Proveď postavičku bludištěm pomocí bloků. Dojdi aspoň do úrovně 6, kde se hodí opakuj a když.",shot:"nejvyšší úroveň, kterou jsi dokončil (číslo úrovně musí být vidět)"}
 ];
-function sideView(id){const x=SIDES.find(s=>s.id===id),d=G.side[id]=G.side[id]||{};
+function sideView(id){const x=SIDES.find(s=>s.id===id),d=G.side[id]=G.side[id]||{},subj="VÝPRAVA | "+who()+" | "+x.name;
   if(x.kind==="ext"){bigRight(x.icon,x.name,x.by);
     left(`<div class="kicker">Dobrovolná odbočka · ${esc(x.area)}</div><h1 class="title" style="font-size:clamp(32px,4.4vw,52px)">${esc(x.name)}</h1>
      <p class="lead">${esc(x.task)}</p><p class="cp" style="color:var(--soft)">Hru vytvořil někdo jiný (<b>${esc(x.by)}</b>), otevře se v nové záložce.</p>
      <div class="row"><a class="btn go" id="open" href="${x.url}" target="_blank" rel="noopener">🚀 Otevřít hru ↗</a></div>
-     <div class="box2"><h3>📸 Jak ukázat, že ses snažil</h3><ol><li>Udělej screenshot: <b>${esc(x.shot)}</b>.</li><li>Pošli ho panu učiteli tlačítkem níže a screenshot k e-mailu přilož.</li></ol>
-     <div class="row"><button class="btn" id="shot">📧 Poslat screenshot</button></div>${d.s?`<p class="cp ok2">✓ E-mail připraven. Díky!</p>`:""}</div>
+     ${d.o?`<p class="cp ok2">✓ Hru jsi otevřel(a): +2 ★</p>`:`<p class="tiny">Za otevření hry dostaneš 2 ★.</p>`}
+     <div class="box2"><h3>📸 Pošli screenshot a dostaneš bonus</h3>
+      ${d.s?`<p class="cp ok2">✓ Odesláno: +5 ★${bonusCls()?" a bonus k výběru v Odměnách":""}. Díky!</p>`:`<ol class="send-steps">
+       <li>Udělej screenshot (<b>Win + Shift + S</b>): <b>${esc(x.shot)}</b>.</li>
+       <li>Otevři <b>outlook.office.com</b> a napiš nový e-mail na <span class="code cpy">${esc(CFG.MAIL)}</span> <button class="btn ghost sm" data-cp="m">📋</button></li>
+       <li>Předmět <span class="code cpy">${esc(subj)}</span> <button class="btn ghost sm" data-cp="s">📋</button></li>
+       <li>Screenshot vlož do e-mailu (<b>Ctrl + V</b>) a odešli.</li></ol>
+      <div class="row"><button class="btn ghost sm" id="shot">📧 Otevřít v poštovní aplikaci</button></div>
+      <div class="row"><button class="btn go" id="shotok">✓ Odeslal(a) jsem</button></div>`}</div>
      <p class="tiny">Na známku to vliv nemá. Pan učitel ale uvidí, že ses do toho pustil sám.</p>`);
-    $("#open").onclick=()=>{d.o=1;saveG();};
-    $("#shot").onclick=()=>mail("VÝPRAVA | "+who()+" | "+x.name,`Žák: ${G.name} (${G.email}), třída ${G.cls}\nOdbočka: ${x.name} (${x.by})\n\nPřikládám screenshot: ${x.shot}.\n\nCo mě bavilo / co bylo těžké:\n`,()=>{d.s=1;saveG();setTimeout(render,400);});return;}
+    $("#open").onclick=()=>{if(!d.o){d.o=1;saveG();setTimeout(()=>{render();toast5("+2 ★ za otevření hry");},300);}};
+    if(!d.s){const txt={m:CFG.MAIL,s:subj};
+      $$("[data-cp]").forEach(b=>b.onclick=()=>{const v=txt[b.dataset.cp];if(navigator.clipboard)navigator.clipboard.writeText(v).then(()=>{b.textContent="✓";},()=>prompt("Zkopíruj:",v));else prompt("Zkopíruj:",v);});
+      $("#shot").onclick=()=>mail(subj,`Žák: ${G.name} (${G.email}), třída ${G.cls}\nOdbočka: ${x.name} (${x.by})\n\nPřikládám screenshot: ${x.shot}.\n\nCo mě bavilo / co bylo těžké:\n`);
+      $("#shotok").onclick=()=>{d.s=1;saveG();render();toast5("Díky! +5 ★");};}
+    return;}
   if(id==="s1")return sideDice(d);}
 const DICE={a:[],b:[]};
 function sideDice(d){const bad=fnv(norm(G.name)+"|dice")%2?"b":"a";
@@ -1149,15 +1179,37 @@ function sideDice(d){const bad=fnv(norm(G.name)+"|dice")%2?"b":"a";
   draw();}
 /* ===================== HLAVIČKA, ZPĚTNÁ VAZBA, PRAVIDLA ===================== */
 function where(){const v=G.view;if(v.t==="map")return"Mapa";if(v.t==="goal")return"Cíl";if(v.t==="side")return"Odbočka "+(SIDES.find(x=>x.id===v.id)||{}).name;const s=G.lv[v.id];
-  return NAME[v.id]+" · "+({home:"úvod",lab:"laboratoř "+(s.lab+1),steps:"úkol krok "+(s.step+1),rate:"hodnocení",done:"hotovo"})[s.ph];}
-function feedback(){const w=where();
-  modal(`<h2>🐞 Nahlásit</h2><p class="cp">Kde jsi: <b>${esc(w)}</b></p>
-   <div class="fbt">${[["chyba","🐞 Něco nefunguje"],["nejasne","🤔 Nerozumím"],["napad","💡 Mám nápad"],["libi","👍 Tohle je dobré"]].map(([v,t],i)=>`<button data-fb="${v}" class="${i?"":"on"}">${t}</button>`).join("")}</div>
-   <label class="l" for="fbx">Popiš to. Co jsi dělal a co se stalo?</label><textarea id="fbx" rows="4" class="ta"></textarea>
-   <p id="fbm" class="warn2" style="margin:0"></p><div class="row"><button class="btn go" id="fbs">📧 Poslat panu učiteli</button></div>`);
-  let typ="chyba";$$("[data-fb]").forEach(b=>b.onclick=()=>{typ=b.dataset.fb;$$("[data-fb]").forEach(x=>x.classList.toggle("on",x===b));});
-  $("#fbs").onclick=()=>{const t=$("#fbx").value.trim();if(t.length<8){$("#fbm").textContent="Napiš trochu víc, ať to pan učitel pochopí.";return;}
-    mail("ZPĚTNÁ VAZBA | "+who()+" | "+w,`Žák: ${G.name}, třída ${G.cls}\nKde: ${w}\nTyp: ${({chyba:"Něco nefunguje",nejasne:"Nerozumím",napad:"Nápad",libi:"Líbí se mi"})[typ]}\nProhlížeč: ${navigator.userAgent}\n\n${t}`,()=>{G.fb=(G.fb||0)+1;saveG();drawPath();closeModal();toast5("Díky! E-mail je připravený, stačí ho odeslat.");});};}
+  return NAME[v.id]+" · "+({home:"úvod",lab:"laboratoř "+(s.lab+1),steps:"úkol krok "+(Math.min(s.step,stepsOf(v.id).length-1)+1)+" z "+stepsOf(v.id).length,rate:"hodnocení",done:"hotovo"})[s.ph];}
+/* ===================== NAHLÁSIT (chyba, nejasnost, nápad) =====================
+   Odesílá se stejně jako odevzdání: e-mail na CFG.MAIL. Počítá se až po „Odeslal(a) jsem“. */
+function browserInfo(){const u=navigator.userAgent,m=u.match(/(Edg|OPR|Firefox|Chrome|Version)\/(\d+)/),
+    b=m?({Edg:"Edge",OPR:"Opera",Version:"Safari"}[m[1]]||m[1])+" "+m[2]:"neznámý",
+    os=/Windows NT 10/.test(u)?"Windows 10/11":/Windows/.test(u)?"Windows (starší)":/CrOS/.test(u)?"Chromebook":/Android/.test(u)?"Android":/iPhone|iPad/.test(u)?"iOS":/Mac/.test(u)?"Mac":/Linux/.test(u)?"Linux":"jiný";
+  return b+" · "+os;}
+function feedback(){const w=where(),lvName=G.view.t==="lv"?NAME[G.view.id]:w;
+  modal(`<h2>🐞 Nahlásit</h2><p class="cp">Něco nefunguje, nerozumíš něčemu, nebo máš nápad? Napiš to panu učiteli.</p>
+   <p class="cp">Kde jsi: <b>${esc(w)}</b></p>
+   <label class="l" for="fbx">Co se stalo?</label><textarea id="fbx" rows="3" class="ta" maxlength="400" placeholder="Klikl jsem na…, a pak…"></textarea>
+   <label class="l" for="fbe">Co jsi čekal(a)? <span style="color:var(--soft);font-weight:400">(nepovinné)</span></label><textarea id="fbe" rows="2" class="ta" maxlength="250"></textarea>
+   <p id="fbm" class="warn2" style="margin:0"></p><div class="row"><button class="btn go" id="fbs">Pokračovat</button></div>
+   <div id="fbsend"></div><p class="tiny">Zatím jsi nahlásil(a): <b>${G.fb||0}×</b>. Za každé odeslané hlášení dostaneš 2 ★ (nejvýš 10 ★).</p>`);
+  $("#fbs").onclick=()=>{const t=$("#fbx").value.trim(),e=$("#fbe").value.trim();if(t.length<8){$("#fbm").textContent="Napiš trochu víc, ať to pan učitel pochopí.";return;}$("#fbm").textContent="";
+    const subj="HLÁŠENÍ – "+G.cls+" – "+lvName,
+      body=`Co se stalo:\n${t}\n\nCo jsem čekal(a):\n${e||"-"}\n\n--- Technické info ---\nŽák: ${G.name} (${G.email})\nTřída: ${G.cls}\nKde: ${w}\nVerze hry: ${CFG.VERZE}\nČas: ${fmtDT(Date.now())}${G.shift?" (posun data "+G.shift+" dní)":""}\nProhlížeč: ${browserInfo()}\nObrazovka: ${innerWidth}×${innerHeight}`;
+    $("#fbx").readOnly=$("#fbe").readOnly=true;$("#fbs").style.display="none";
+    $("#fbsend").innerHTML=`<div class="box2"><h3>📧 Pošli to panu učiteli</h3><ol class="send-steps">
+      <li>Otevři <b>outlook.office.com</b> a přihlas se školním účtem.</li>
+      <li>Nový e-mail na adresu <span class="code cpy">${esc(CFG.MAIL)}</span> <button class="btn ghost sm" data-cp="m">📋</button></li>
+      <li>Předmět <span class="code cpy">${esc(subj)}</span> <button class="btn ghost sm" data-cp="s">📋</button></li>
+      <li>Text e-mailu <button class="btn ghost sm" data-cp="b">📋 Zkopírovat text</button></li>
+      <li>📸 <b>Snímek obrazovky</b> (nepovinné): zmáčkni <b>Win + Shift + S</b>, vyber část obrazovky a v e-mailu ji vlož <b>Ctrl + V</b>.</li>
+      <li>Odešli.</li></ol>
+      <div class="row"><button class="btn ghost sm" id="fbauto">📧 Otevřít v poštovní aplikaci</button></div>
+      <div class="row"><button class="btn go" id="fbok">✓ Odeslal(a) jsem</button></div></div>`;
+    const txt={m:CFG.MAIL,s:subj,b:body};
+    $$("[data-cp]").forEach(b=>b.onclick=()=>{const v=txt[b.dataset.cp];if(navigator.clipboard)navigator.clipboard.writeText(v).then(()=>{b.textContent="✓";},()=>prompt("Zkopíruj:",v));else prompt("Zkopíruj:",v);});
+    $("#fbauto").onclick=()=>mail(subj,body);
+    $("#fbok").onclick=()=>{$("#fbok").disabled=true;G.fb=(G.fb||0)+1;saveG();drawPath();closeModal();toast5("Díky! Nahlásil(a) jsi už "+G.fb+"×.");};};}
 function rules(){const all=!G.cls,lk=lockedCls(),bn=bonusCls();
   const r56=`<div class="box2"><h3>${all?"5. a 6. třída: ":""}Každý týden nová zastávka</h3><p>Zastávky se otevírají postupně podle data, každý týden jedna. Nic nezadáváš, prostě se otevře. Na každou zastávku máš <b>${CFG.DNI_NA_LEVEL} dní</b> od otevření.</p><p>Za úkol hotový <b>včas na jedničku</b> si vybereš <b>jedničku navíc</b>. Odbočky jsou dobrovolné, za ně je bonus.</p></div>`;
   const r7=`<div class="box2"><h3>${all?"7. třída: ":""}Jedničky navíc</h3><p>Úkoly můžeš plnit do konce pololetí, tedy do <b>${fmtD(T(CFG.POLOLETI))}</b>. Za každý úkol hotový <b>na jedničku</b> si vybereš <b>jedničku navíc</b> a kód odměny pošleš panu učiteli. Odbočky jsou dobrovolné, za ně je bonus.</p></div>`;

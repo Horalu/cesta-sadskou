@@ -302,13 +302,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
 /* ===================== NASTAVENÍ PRO UČITELE =====================
    Termíny a pravidla se mění jen tady. Časy jsou místní (Praha).        */
 const CFG={
-  VERZE:"verze 5.3",
+  VERZE:"verze 5.4",
   MAIL:"lukashorak00@gmail.com",                                 /* DOPLŇ: adresa, kam chodí odevzdání, žádosti o nápravu a zpětná vazba */
   DOMAIN:"zs-sadska.cz",
   TRIDY:[5,6,7,8,9].flatMap(r=>["A","B","C"].map(t=>r+"."+t)),
   ZAMCENO:[5,6],                           /* ročníky s týdenním odemykáním (a s cykly na začátku) */
   START:{                                  /* 5. a 6. ročník: den, kdy třída začíná. Pak se každých 7 dní otevře další zastávka.
                                               Třída bez data má všechno zamčené. Příklad: "5.C":"2026-12-14" */
+    "5.A":"2026-12-14","5.B":"2026-12-14","5.C":"2026-12-14"
+  },
+  NARAZ:{                                  /* 5. a 6. ročník: otevřít naráz od data START až po tuto zastávku (včetně).
+                                              Další zastávky zůstanou zamčené, dokud tady nepřidáte další.
+                                              c1 Maják, c2 Tanec robota, l1 Proměnná, l2 Časovač, l3 Když … jinak, l4 KNP.
+                                              Třída, která tu není, se odemyká po týdnu. */
+    "5.A":"l1","5.B":"l1","5.C":"l1"
   },
   TYDEN:7,
   BONUS:[5,6,7],                           /* ročníky s jedničkami navíc (za úkol na 1 si vyberou odměnu). Ostatní: 3× lepší než 4 */
@@ -469,7 +476,9 @@ const bonusCls=()=>CFG.BONUS.includes(rocnik());
 const PATH=()=>lockedCls()?["c1","c2",...LV0]:LV0;       /* zastávky, které daný ročník vidí */
 const pos=id=>PATH().indexOf(id)+1;
 const startOf=()=>{const s=CFG.START[G.cls];if(s)return T(s+"T00:00");return G.test?eod(Date.now())-DAY+60e3:0;};
-const unlockAt=id=>{const s=startOf();return s?s+(pos(id)-1)*CFG.TYDEN*DAY:Infinity;};
+const naraz=()=>CFG.NARAZ[G.cls]||"";
+const unlockAt=id=>{const s=startOf();if(!s)return Infinity;const n=naraz();if(n)return pos(id)<=pos(n)?s:Infinity;return s+(pos(id)-1)*CFG.TYDEN*DAY;};
+const waitMsg=()=>startOf()?"Otevře se, až ji pan učitel spustí":"Otevře se, až pan učitel spustí tvou třídu";
 const isLocked=id=>lockedCls()&&now()<unlockAt(id);
 /* platný výsledek levelu: hotový pokus, nebo záloha původního výsledku, když žák zkouší znovu na lepší známku */
 const res=id=>{const s=G.lv[id];return s.at?s:(s.bak||null);};
@@ -964,7 +973,7 @@ function render(){expireRetries();drawPath();const v=G.view;clearInterval(SW);SW
 function drawPath(){
   const stops=[{id:"start",icon:"🏫",name:"Start",sub:"přehled"},...PATH().map(l=>({id:l,icon:ICO[l],name:NAME[l],sub:PLACE[l]})),bonusCls()?{id:"goal",icon:"🏅",name:"Odměny",sub:rewardable().length?rewardable().length+" k výběru":bonusOnes()+"×"}:{id:"goal",icon:"🏆",name:"Jednička",sub:good()+" z "+CFG.DOBRYCH}];
   $("#track").innerHTML=stops.map(s=>{let cls="",ic=s.icon,sub=s.sub;
-    if(PATH().includes(s.id)&&G.name){const k=st(s.id);cls=k==="locked"?"locked":k==="done"||k==="fixed"?"done":k==="debt"||k==="lost"?"debt":k==="repair"?"repair":"now";if(k==="locked"){ic="🔒";sub=unlockAt(s.id)<Infinity?"od "+fmtD(unlockAt(s.id)):"čeká na start";}if(cls==="done")ic="✓";if(cls==="debt")ic="⏳";if(k!=="locked")sub=k==="open"&&!hasDl(s.id)?"Trénink":STL[k]+(k==="open"?" · "+remain(dl(s.id)-now()):grade(s.id)?" · známka "+grade(s.id):"");}
+    if(PATH().includes(s.id)&&G.name){const k=st(s.id);cls=k==="locked"?"locked":k==="done"||k==="fixed"?"done":k==="debt"||k==="lost"?"debt":k==="repair"?"repair":"now";if(k==="locked"){ic="🔒";sub=unlockAt(s.id)<Infinity?"od "+fmtD(unlockAt(s.id)):startOf()?"zatím zavřeno":"čeká na start";}if(cls==="done")ic="✓";if(cls==="debt")ic="⏳";if(k!=="locked")sub=k==="open"&&!hasDl(s.id)?"Trénink":STL[k]+(k==="open"?" · "+remain(dl(s.id)-now()):grade(s.id)?" · známka "+grade(s.id):"");}
     if(s.id==="goal"&&(bonusCls()?bonusOnes()>0:good()>=CFG.DOBRYCH)){cls="done";}
     const sel=(G.view.t==="lv"&&G.view.id===s.id)||(G.view.t==="map"&&s.id==="start")||(G.view.t==="goal"&&s.id==="goal")?"sel":"";
     const chips=SIDES.filter(x=>x.at===s.id).map(x=>{const d=G.side[x.id]||{},ok=d.d||d.s;return `<button class="chip open ${ok?"done":""} ${G.view.t==="side"&&G.view.id===x.id?"sel":""}" data-side="${x.id}">${ok?"✓":x.icon} ${esc(x.name)}</button>`;}).join("");
@@ -975,7 +984,7 @@ function drawPath(){
 
 function lvRow(id){const k=st(id),s=G.lv[id],r=res(id)||s,again=!s.at&&s.bak?" · <b style='color:var(--sun)'>zkoušíš znovu</b>":"";
   const unsent=r.sent?"":" · <b style='color:var(--sun)'>ještě odeslat e-mailem!</b>";
-  let info=k==="locked"?(unlockAt(id)<Infinity?"Otevře se "+fmtD(unlockAt(id)):"Otevře se, až pan učitel spustí tvou třídu")
+  let info=k==="locked"?(unlockAt(id)<Infinity?"Otevře se "+fmtD(unlockAt(id)):waitMsg())
    :k==="open"?(hasDl(id)?"Termín "+fmtDT(dl(id))+" · zbývá <b>"+remain(dl(id)-now())+"</b>":"Trénink · bez termínu, známka se nezapisuje")
    :k==="done"?"Hotovo "+fmtD(r.at)+" · známka <b>"+r.grade+"</b>"+unsent+again
    :k==="fixed"?"Napraveno "+fmtD(r.at)+" · známka <b>"+r.grade+"</b>"+unsent
@@ -995,7 +1004,7 @@ function mapView(){
   goalRight();}
 function mapViewB(){
   left(`<div class="kicker">${esc(CFG.VERZE)}</div><h1 class="title" style="font-size:clamp(34px,4.6vw,54px)">Cesta Sadskou</h1>
-   <p class="lead">Tvoje učebnice programování micro:bitu.${lockedCls()?" <b>Každý týden se otevře další zastávka.</b>":""} Hra tě naučí, zkontroluje tvůj program a řekne, co opravit.</p>
+   <p class="lead">Tvoje učebnice programování micro:bitu.${lockedCls()?(naraz()?" <b>Další zastávky otevře pan učitel.</b>":" <b>Každý týden se otevře další zastávka.</b>"):""} Hra tě naučí, zkontroluje tvůj program a řekne, co opravit.</p>
    <p class="cp" style="margin:6px 0 0"><b>🏅 Za jedničku</b> si můžeš vybrat <b>jedničku navíc</b> za dobrovolnou práci, za odbočky bonus. Odměnu si vyber nejpozději do termínu${lockedCls()?" zastávky (3 týdny od otevření)":" úkolu (konec pololetí "+fmtD(T(CFG.POLOLETI))+")"}.</p>
    ${PATH().map(lvRow).join("")}
    <div class="memo"><div class="t"><b>🐞 Něco nejde?</b><span>Najdeš chybu, něčemu nerozumíš, nebo máš nápad? Klikni nahoře na 🐞. Každá připomínka pomůže.</span></div></div>`);
@@ -1049,9 +1058,9 @@ function levelView(id){const s=G.lv[id],k=st(id);
   if(s.ph==="steps")return stepper(id);
   if(s.ph==="rate")return rateView(id);
   homeView(id);}
-function lockView(id){if(lockedCls()){const u=unlockAt(id);bigRight("🔒","Zamčeno",u<Infinity?"Otevře se "+fmtD(u):"Čeká na start třídy");
+function lockView(id){if(lockedCls()){const u=unlockAt(id);bigRight("🔒","Zamčeno",u<Infinity?"Otevře se "+fmtD(u):startOf()?"Zatím zavřeno":"Čeká na start třídy");
   return left(`<div class="kicker">${pos(id)}. zastávka · ${esc(PLACE[id])}</div><h1 class="title" style="font-size:clamp(34px,4.6vw,56px)">${esc(NAME[id])}</h1>
-   <p class="lead">${u<Infinity?"Tahle zastávka se otevře <b>"+fmtD(u)+"</b>. Každý týden přibude jedna nová.":"Pan učitel tvou třídu ještě nespustil. Jakmile to udělá, otevře se první zastávka a pak každý týden další."}</p>
+   <p class="lead">${u<Infinity?"Tahle zastávka se otevře <b>"+fmtD(u)+"</b>. Každý týden přibude jedna nová.":startOf()?"Tahle zastávka je zatím zavřená. Otevře ji pan učitel, až ji budete probírat. Zatím si procvič zastávky, které jsou otevřené.":"Pan učitel tvou třídu ještě nespustil. Jakmile to udělá, otevře se první zastávka a pak každý týden další."}</p>
    <p class="tiny">Po otevření máš na zastávku ${CFG.DNI_NA_LEVEL} dní.</p>`);}
   bigRight("🔒","Zamčeno","");left(`<h1 class="title">${esc(NAME[id])}</h1><p class="lead">Tenhle level je zamčený.</p>`);}
 function homeView(id){const s=G.lv[id],n=pos(id),l=L(),rep=!!s.req,labDone=s.lab>=LABS[id].length;
@@ -1211,7 +1220,7 @@ function feedback(){const w=where(),lvName=G.view.t==="lv"?NAME[G.view.id]:w;
     $("#fbauto").onclick=()=>mail(subj,body);
     $("#fbok").onclick=()=>{$("#fbok").disabled=true;G.fb=(G.fb||0)+1;saveG();drawPath();closeModal();toast5("Díky! Nahlásil(a) jsi už "+G.fb+"×.");};};}
 function rules(){const all=!G.cls,lk=lockedCls(),bn=bonusCls();
-  const r56=`<div class="box2"><h3>${all?"5. a 6. třída: ":""}Každý týden nová zastávka</h3><p>Zastávky se otevírají postupně podle data, každý týden jedna. Nic nezadáváš, prostě se otevře. Na každou zastávku máš <b>${CFG.DNI_NA_LEVEL} dní</b> od otevření.</p><p>Za úkol hotový <b>včas na jedničku</b> si vybereš <b>jedničku navíc</b>. Odbočky jsou dobrovolné, za ně je bonus.</p></div>`;
+  const r56=`<div class="box2"><h3>${all?"5. a 6. třída: ":""}Každý týden nová zastávka</h3><p>Zastávky se otevírají postupně podle data, každý týden jedna. Nic nezadáváš, prostě se otevře. Někdy otevře pan učitel víc zastávek naráz. Na každou zastávku máš <b>${CFG.DNI_NA_LEVEL} dní</b> od otevření.</p><p>Za úkol hotový <b>včas na jedničku</b> si vybereš <b>jedničku navíc</b>. Odbočky jsou dobrovolné, za ně je bonus.</p></div>`;
   const r7=`<div class="box2"><h3>${all?"7. třída: ":""}Jedničky navíc</h3><p>Úkoly můžeš plnit do konce pololetí, tedy do <b>${fmtD(T(CFG.POLOLETI))}</b>. Za každý úkol hotový <b>na jedničku</b> si vybereš <b>jedničku navíc</b> a kód odměny pošleš panu učiteli. Odbočky jsou dobrovolné, za ně je bonus.</p></div>`;
   const r8=`<div class="box2"><h3>${all?"8. třída: ":""}Povinné projekty</h3><p>Projekty <b>4 Kámen, nůžky, papír</b>, <b>5 Hoď kostkou</b> a <b>6 Láskoměr</b> ⭐ odevzdej do <b>${fmtDT(T(CFG.TERMIN.l4))}</b>.</p><ul><li><b>3× známka 1, 2 nebo 3</b> z projektů = <b>jednička do žákovské</b>.</li><li>Neodevzdaný projekt po termínu = <b>5</b>.</li><li>Pětku můžeš napravit do <b>${fmtD(T(CFG.OPRAVY_DO))}</b>, ale <b>jen když sám požádáš</b>. Po nápravě je nejlepší známka <b>${CFG.OPRAVA_MAX}</b>.</li><li>Levely 1–3 jsou trénink bez termínu, známka se nezapisuje. Naučí tě, co budeš v projektech potřebovat.</li><li>Odbočky jsou dobrovolné a na známku vliv nemají.</li></ul></div>`;
   modal(`<h2>Jak to funguje</h2>
